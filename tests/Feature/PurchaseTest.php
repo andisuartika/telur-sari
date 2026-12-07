@@ -9,6 +9,7 @@ use App\Models\Purchase;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Services\PurchaseService;
+use App\Services\ReportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -35,6 +36,7 @@ class PurchaseTest extends TestCase
         return array_merge([
             'supplier_id' => $this->supplier->id,
             'purchased_at' => now()->toDateString(),
+            'payment_method' => 'cash',
             'invoice_no' => 'INV-001',
             'note' => 'Panen pagi',
             'lines' => [
@@ -281,6 +283,214 @@ class PurchaseTest extends TestCase
 
         $this->post("/pembelian/{$p->id}/ubah", $this->payload(['note' => 'revisi', 'lines' => [$this->lineOf($p)]]))->assertSessionHasNoErrors();
         $this->assertSame('revisi', $p->fresh()->note);
+    }
+
+    private function credit(array $override = []): Purchase
+    {
+        return $this->buy(array_merge(['payment_method' => 'credit', 'due_at' => now()->addDays(10)->toDateString()], $override));
+    }
+
+    public function test_tunai_dan_transfer_langsung_lunas(): void
+    {
+        $cash = $this->buy(['invoice_no' => 'C1']);
+        $transfer = $this->buy(['invoice_no' => 'T1', 'payment_method' => 'transfer']);
+
+        foreach ([$cash, $transfer] as $p) {
+            $this->assertSame(190000, $p->paid_amount);
+            $this->assertSame(0, $p->remaining());
+            $this->assertSame('paid', $p->paymentStatus());
+            $this->assertNull($p->due_at);
+        }
+        $this->assertSame('transfer', $transfer->payment_method);
+    }
+
+    public function test_pembelian_kredit_menjadi_hutang_dengan_jatuh_tempo(): void
+    {
+        $p = $this->credit();
+
+        $this->assertSame(0, $p->paid_amount);
+        $this->assertSame(190000, $p->remaining());
+        $this->assertSame('unpaid', $p->paymentStatus());
+        $this->assertSame(now()->addDays(10)->toDateString(), $p->due_at->toDateString());
+
+        // Tanpa tanggal, jatuh tempo bawaan 7 hari dari tanggal beli.
+        $this->post('/pembelian', array_merge($this->payload(['invoice_no' => 'K2', 'payment_method' => 'credit']), []))->assertSessionHasErrors('due_at');
+        $this->get("/pembelian/{$p->id}")->assertOk()->assertSee('Belum lunas')->assertSee('Bayar hutang')->assertSee('Sisa hutang');
+    }
+
+    public function test_validasi_cara_bayar_dan_jatuh_tempo(): void
+    {
+        $this->post('/pembelian', $this->payload(['payment_method' => 'bitcoin']))->assertSessionHasErrors('payment_method');
+        $this->post('/pembelian', $this->payload(['payment_method' => '']))->assertSessionHasErrors('payment_method');
+        $this->post('/pembelian', $this->payload(['payment_method' => 'credit', 'due_at' => now()->subDay()->toDateString()]))->assertSessionHasErrors('due_at');
+        // Jatuh tempo diabaikan untuk yang dibayar langsung.
+        $p = $this->buy(['payment_method' => 'cash', 'due_at' => now()->addDays(3)->toDateString()]);
+        $this->assertNull($p->due_at);
+        $this->assertSame(0, Purchase::where('payment_method', 'bitcoin')->count());
+    }
+
+    public function test_bayar_cicilan_sampai_lunas(): void
+    {
+        $p = $this->credit();
+        $ajax = ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json'];
+
+        $this->postJson("/pembelian/{$p->id}/bayar", ['amount' => 100000, 'paid_at' => now()->toDateString(), 'method' => 'transfer', 'note' => 'DP'], $ajax)
+            ->assertOk()->assertJson(['redirect' => url("/pembelian/{$p->id}")]);
+        $this->assertSame(100000, $p->fresh()->paid_amount);
+        $this->assertSame('unpaid', $p->fresh()->paymentStatus());
+
+        $this->postJson("/pembelian/{$p->id}/bayar", ['amount' => 90000, 'paid_at' => now()->toDateString(), 'method' => 'cash'], $ajax)->assertOk();
+        $this->assertSame('paid', $p->fresh()->paymentStatus());
+        $this->assertSame(0, $p->fresh()->remaining());
+
+        $this->get("/pembelian/{$p->id}")->assertOk()->assertSee('Lunas')->assertSee('DP')->assertDontSee('Bayar hutang');
+    }
+
+    public function test_pembayaran_tidak_boleh_melebihi_sisa_atau_nol(): void
+    {
+        $p = $this->credit();
+        $ajax = ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json'];
+        $body = fn (int $amount) => ['amount' => $amount, 'paid_at' => now()->toDateString(), 'method' => 'cash'];
+
+        $this->postJson("/pembelian/{$p->id}/bayar", $body(190001), $ajax)->assertStatus(422)->assertJsonPath('message', 'Pembayaran melebihi sisa hutang (Rp190.000).');
+        $this->postJson("/pembelian/{$p->id}/bayar", $body(0), $ajax)->assertStatus(422)->assertJsonValidationErrors('amount');
+        $this->postJson("/pembelian/{$p->id}/bayar", array_merge($body(1000), ['method' => 'credit']), $ajax)->assertStatus(422)->assertJsonValidationErrors('method');
+        $this->postJson("/pembelian/{$p->id}/bayar", array_merge($body(1000), ['paid_at' => now()->addDay()->toDateString()]), $ajax)->assertStatus(422)->assertJsonValidationErrors('paid_at');
+        $this->assertSame(0, $p->fresh()->paid_amount);
+
+        $cash = $this->buy(['invoice_no' => 'CASH']);
+        $this->postJson("/pembelian/{$cash->id}/bayar", $body(1000), $ajax)->assertStatus(422)->assertJsonPath('message', 'Pembelian ini dibayar saat membeli, tidak ada hutang.');
+    }
+
+    public function test_batalkan_pembayaran_mengembalikan_sisa_hutang(): void
+    {
+        $p = $this->credit();
+        $payment = app(PurchaseService::class)->pay($p, 190000, 'cash', now()->toDateString());
+        $this->assertSame('paid', $p->fresh()->paymentStatus());
+
+        $this->post("/pembelian/{$p->id}/bayar/{$payment->id}/batal", ['reason' => 'salah catat'])->assertRedirect("/pembelian/{$p->id}");
+
+        $this->assertSame(0, $p->fresh()->paid_amount);
+        $this->assertSame(190000, $p->fresh()->remaining());
+        $this->assertNotNull($payment->fresh()->voided_at);
+        $this->get("/pembelian/{$p->id}")->assertSee('salah catat');
+
+        $this->post("/pembelian/{$p->id}/bayar/{$payment->id}/batal", [])->assertSessionHas('error'); // sudah batal
+        $this->post("/pembelian/{$this->buy(['invoice_no' => 'X'])->id}/bayar/{$payment->id}/batal", [])->assertNotFound(); // bukan milik nota itu
+    }
+
+    public function test_pembelian_kredit_yang_sudah_dicicil_tidak_bisa_dibatalkan_sebelum_pembayarannya(): void
+    {
+        $p = $this->credit();
+        $payment = app(PurchaseService::class)->pay($p, 50000, 'cash', now()->toDateString());
+
+        $this->post("/pembelian/{$p->id}/batal", ['reason' => 'salah input'])->assertSessionHas('error');
+        $this->assertNull($p->fresh()->voided_at);
+
+        app(PurchaseService::class)->voidPayment($payment, 'koreksi');
+        $this->post("/pembelian/{$p->id}/batal", ['reason' => 'salah input'])->assertRedirect("/pembelian/{$p->id}");
+        $this->assertSame('voided', $p->fresh()->paymentStatus());
+        $this->assertSame(0, $p->fresh()->remaining());
+    }
+
+    public function test_ubah_cara_bayar_dan_total_menjaga_hutang_tetap_benar(): void
+    {
+        $p = $this->buy();   // tunai, 190.000
+        $line = fn (array $o = []) => $this->lineOf($p, $o);
+
+        // tunai -> kredit
+        $this->post("/pembelian/{$p->id}/ubah", $this->payload(['payment_method' => 'credit', 'due_at' => now()->addDays(5)->toDateString(), 'lines' => [$line()]]))->assertSessionHasNoErrors();
+        $this->assertSame(0, $p->fresh()->paid_amount);
+
+        app(PurchaseService::class)->pay($p->fresh(), 150000, 'cash', now()->toDateString());
+
+        // kredit sudah dicicil -> tunai ditolak
+        $this->post("/pembelian/{$p->id}/ubah", $this->payload(['payment_method' => 'cash', 'lines' => [$line()]]))->assertSessionHas('error');
+        $this->assertSame('credit', $p->fresh()->payment_method);
+
+        // total baru lebih kecil dari yang sudah dibayar ditolak, stok tidak berubah
+        $this->post("/pembelian/{$p->id}/ubah", $this->payload(['payment_method' => 'credit', 'due_at' => now()->addDays(5)->toDateString(), 'lines' => [$line(['packs' => 1, 'loose_units' => 0])]]))->assertSessionHas('error');
+        $this->assertSame(95, $p->batches()->first()->qty_in);
+
+        // total lebih besar: sisa hutang bertambah
+        $this->post("/pembelian/{$p->id}/ubah", $this->payload(['payment_method' => 'credit', 'due_at' => now()->addDays(5)->toDateString(), 'lines' => [$line(['packs' => 10, 'loose_units' => 0])]]))->assertSessionHasNoErrors();
+        $this->assertSame(600000, $p->fresh()->total);
+        $this->assertSame(450000, $p->fresh()->remaining());
+    }
+
+    public function test_info_nota_dan_cara_bayar_bisa_diubah_walau_stok_terpakai(): void
+    {
+        $p = $this->buy();
+        $p->batches()->first()->update(['qty_remaining' => 50]);
+
+        $this->post("/pembelian/{$p->id}/ubah", $this->payload(['payment_method' => 'transfer']))->assertSessionHasNoErrors();
+        $this->assertSame('transfer', $p->fresh()->payment_method);
+        $this->assertSame(190000, $p->fresh()->paid_amount);
+    }
+
+    public function test_filter_pembayaran_ringkasan_hutang_dan_lewat_tempo(): void
+    {
+        $this->buy(['invoice_no' => 'TUNAI-1']);
+        $this->credit(['invoice_no' => 'KREDIT-1']);
+        $paid = $this->credit(['invoice_no' => 'LUNAS-1']);
+        app(PurchaseService::class)->pay($paid, 190000, 'cash', now()->toDateString());
+        $late = $this->credit(['invoice_no' => 'TELAT-1', 'purchased_at' => now()->subDays(20)->toDateString(), 'due_at' => now()->subDays(5)->toDateString()]);
+
+        $this->assertSame('overdue', $late->paymentStatus());
+
+        $this->get('/pembelian?payment=paid')->assertSee('TUNAI-1')->assertSee('LUNAS-1')->assertDontSee('KREDIT-1')->assertDontSee('TELAT-1');
+        $this->get('/pembelian?payment=unpaid')->assertSee('KREDIT-1')->assertSee('TELAT-1')->assertDontSee('LUNAS-1')->assertDontSee('TUNAI-1');
+        $this->get('/pembelian?payment=overdue')->assertSee('TELAT-1')->assertDontSee('KREDIT-1');
+        $this->get('/pembelian?payment=ngawur')->assertOk()->assertSee('TUNAI-1');
+
+        // Hutang: KREDIT-1 190.000 + TELAT-1 190.000.
+        $this->get('/pembelian')->assertSee('Hutang ke supplier')->assertSee('Rp380.000')->assertSee('Lewat tempo');
+    }
+
+    public function test_arus_kas_memakai_uang_yang_benar_benar_keluar(): void
+    {
+        $d = now()->toDateString();
+        $this->buy();                                    // tunai 190.000 keluar sekarang
+        $kredit = $this->credit(['invoice_no' => 'K']);  // belum keluar
+        $report = fn () => app(ReportService::class)->summary($d, $d);
+
+        $this->assertSame(380000, $report()['purchases']);
+        $this->assertSame(190000, $report()['purchases_paid']);
+        $this->assertSame(-190000, $report()['cash_flow']);
+
+        $payment = app(PurchaseService::class)->pay($kredit, 90000, 'cash', $d);
+        $this->assertSame(280000, $report()['purchases_paid']);
+
+        app(PurchaseService::class)->voidPayment($payment, 'salah');
+        $this->assertSame(190000, $report()['purchases_paid']);
+    }
+
+    public function test_form_bayar_modal_izin_dan_hutang_di_detail_supplier(): void
+    {
+        $p = $this->credit();
+
+        $this->get("/pembelian/{$p->id}/bayar", ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()
+            ->assertSee('Bayar hutang supplier')->assertSee('Lunasi semua')->assertSee('data-ajax-form', false)->assertDontSee('<html', false);
+        $this->get("/pembelian/{$p->id}/bayar")->assertRedirect("/pembelian/{$p->id}");
+        $this->get("/pembelian/{$this->buy(['invoice_no' => 'T'])->id}/bayar", ['X-Requested-With' => 'XMLHttpRequest'])->assertForbidden();
+
+        $this->get("/master/suppliers/{$this->supplier->id}")->assertOk()->assertSee('Hutang ke supplier')->assertSee('Rp190.000')->assertSee('Belum lunas');
+
+        $this->actingAs(User::factory()->withPermissions(['purchases.view'])->create());
+        $this->get("/pembelian/{$p->id}")->assertOk()->assertDontSee('Bayar hutang');
+        $this->get("/pembelian/{$p->id}/bayar", ['X-Requested-With' => 'XMLHttpRequest'])->assertForbidden();
+        $this->post("/pembelian/{$p->id}/bayar", ['amount' => 1000, 'paid_at' => now()->toDateString(), 'method' => 'cash'])->assertForbidden();
+
+        $this->actingAs(User::factory()->withPermissions(['purchases.pay'])->create());
+        $this->get("/pembelian/{$p->id}/bayar", ['X-Requested-With' => 'XMLHttpRequest'])->assertOk();
+    }
+
+    public function test_form_pembelian_punya_pilihan_cara_bayar_dan_tempo_supplier(): void
+    {
+        $this->supplier->update(['payment_term_days' => 14]);
+
+        $this->get('/pembelian/baru')->assertOk()->assertSee('name="payment_method"', false)->assertSee('Kredit (bayar nanti)')
+            ->assertSee('data-due-at', false)->assertSee('data-term-days="14"', false);
     }
 
     public function test_isian_angka_memakai_pemisah_ribuan(): void

@@ -18,7 +18,7 @@ krat, telur retak, dan laporan laba. Menggantikan pencatatan Excel.
 | Perangkat | PC, tablet atau HP. Diinput sore hari setelah transaksi |
 | Internet | Cukup stabil, sistem online |
 | Pemilihan batch | Dipilih sendiri, bukan FIFO otomatis |
-| Pembelian ke supplier | Selalu lunas (belum ada hutang supplier) |
+| Pembelian ke supplier | Tunai, transfer (langsung lunas), atau kredit (hutang ke supplier, dibayar sebagian/lunas belakangan). Diubah 7 Des 2026 |
 | "Konsinyasi" | Penjualan tempo, misalnya dibayar 1 minggu kemudian |
 | Krat | Kertas dipinjamkan, plastik ditukar (perlu dipastikan tidak terbalik) |
 | Telur retak | Mengurangi stok |
@@ -60,7 +60,8 @@ tests/Feature/TelurSariTest.php
 | users | + role_id, is_active |
 | customers | name, phone, address, latitude, longitude (titik peta), contact_name (PIC), whatsapp, customer_type (jenis, dari config `telur.customer_types`), payment_term_days (kosong = ikut default), credit_limit (batas piutang Rp, kosong = tanpa batas), is_active, notes |
 | suppliers | name, phone, address, latitude, longitude (titik peta), contact_name (PIC), whatsapp, payment_term_days (kosong = tunai), bank_name, bank_account_no, bank_account_name, is_active, notes |
-| purchases | supplier_id, purchased_at, invoice_no, total, voided_at, void_reason |
+| purchases | supplier_id, purchased_at, invoice_no, total, payment_method (cash/transfer/credit), due_at (kredit), paid_amount, voided_at, void_reason |
+| purchase_payments | purchase_id, paid_at, amount, method (cash/transfer), note, voided_at, void_reason. Hanya untuk cicilan pembelian kredit |
 | batches | purchase_id (kosong = saldo awal), product_id, received_at, units_per_pack, qty_in, qty_remaining, price_per_pack, total_cost, cost_remaining, suggested_price_per_pack |
 | stock_adjustments | batch_id, adjusted_at, qty (negatif = berkurang), cost, reason, note |
 | sales | number, customer_id, sold_at, due_at, total, paid_amount, status, voided_at, void_reason |
@@ -80,10 +81,10 @@ tests/Feature/TelurSariTest.php
 6. Jatuh tempo default 7 hari.
 7. Transaksi tidak dihapus, tetapi dibatalkan dengan alasan:
    - nota: batalkan pembayarannya dulu, lalu stok dan krat dikembalikan;
-   - pembelian: hanya jika stoknya belum terpakai;
+   - pembelian: hanya jika stoknya belum terpakai dan (bila kredit) tidak ada cicilan aktif;
    - pembelian bisa diubah (izin `purchases.edit`): info nota selalu, barang/jumlah/harga hanya selama stoknya belum terpakai (batch diperbarui di tempat lewat `PurchaseService::update`).
 8. Saldo awal adalah stok, bukan pembelian.
-9. Laba bersih = omzet - HPP - kerugian telur rusak - pengeluaran. Arus kas = uang diterima - pembelian - pengeluaran.
+9. Laba bersih = omzet - HPP - kerugian telur rusak - pengeluaran. Arus kas = uang diterima - uang keluar untuk pembelian (tunai/transfer saat beli + cicilan hutang yang dibayar) - pengeluaran.
 
 ## 6a. RBAC dinamis
 
@@ -105,7 +106,10 @@ tests/Feature/TelurSariTest.php
 | --- | --- |
 | `PurchaseService::record($header, $lines)` | Pembelian, tiap baris menjadi batch |
 | `PurchaseService::openingBalance($line, $date)` | Stok awal |
-| `PurchaseService::void($purchase, $reason)` | Batalkan pembelian |
+| `PurchaseService::void($purchase, $reason)` | Batalkan pembelian (kredit yang sudah dicicil: batalkan pembayarannya dulu) |
+| `PurchaseService::update($purchase, $header, $lines)` | Ubah pembelian (barang hanya bila stok belum terpakai) |
+| `PurchaseService::pay($purchase, $amount, $method, $date, $note)` | Bayar hutang pembelian kredit |
+| `PurchaseService::voidPayment($payment, $reason)` | Batalkan satu cicilan |
 | `SaleService::record($header, $lines, $payment, $trays)` | Nota, DP/lunas, dan krat sekaligus |
 | `SaleService::void($sale, $reason)` | Batalkan nota |
 | `PaymentService::receive($customerId, $amount, $method, $date, $allocations)` | Terima cicilan atau pelunasan |
@@ -121,7 +125,7 @@ Selesai: (1) template, layout, login; (2) dashboard; (3) master produk, supplier
 
 Berikutnya:
 
-4. ~~Pembelian dan saldo awal~~ (selesai): `/pembelian` (daftar dengan cari, filter status/tanggal, urut; form banyak barang; detail; batalkan dengan alasan), `/saldo-awal` (stok awal, bukan pembelian), dan halaman detail supplier `/master/suppliers/{id}` (profil, peta, statistik, riwayat pembelian). Saldo awal belum bisa dikoreksi di sini; koreksi lewat penyesuaian stok (tahap 6). Pelanggan nanti sama: halaman detail dengan riwayat penjualan dan pembayaran (tahap 5). `credit_limit` dan `payment_term_days` pelanggan baru dipakai (peringatan batas piutang, jatuh tempo bawaan) saat form penjualan dibuat. `payment_term_days` supplier belum dipakai karena pembelian selalu lunas.
+4. ~~Pembelian dan saldo awal~~ (selesai): `/pembelian` (daftar dengan cari, filter status/tanggal, urut; form banyak barang; detail; batalkan dengan alasan), `/saldo-awal` (stok awal, bukan pembelian), dan halaman detail supplier `/master/suppliers/{id}` (profil, peta, statistik, riwayat pembelian). Saldo awal belum bisa dikoreksi di sini; koreksi lewat penyesuaian stok (tahap 6). Pelanggan nanti sama: halaman detail dengan riwayat penjualan dan pembayaran (tahap 5). `credit_limit` dan `payment_term_days` pelanggan baru dipakai (peringatan batas piutang, jatuh tempo bawaan) saat form penjualan dibuat. `payment_term_days` supplier dipakai sebagai jatuh tempo bawaan pembelian kredit (kosong = `telur.default_due_days`).
 5. Penjualan (form cepat, pilih batch, peringatan bila harga di bawah modal) dan pembayaran.
 6. Krat dan penyesuaian stok.
 7. Pengeluaran, laporan harian/bulanan, export Excel/PDF.
