@@ -1,42 +1,26 @@
-@php
-    $menu = [
-        ['Dashboard', 'ri-dashboard-line', 'dashboard', null],
-        ['Master', 'ri-database-2-line', null, [
-            ['Jenis Telur', 'master.egg-types.index'],
-            ['Supplier', 'master.suppliers.index'],
-            ['Pelanggan', 'master.customers.index'],
-        ]],
-        ['Pembelian', 'ri-shopping-basket-line', 'purchases.index', null],
-        ['Penjualan', 'ri-shopping-cart-line', 'sales.index', null],
-        ['Pembayaran', 'ri-money-dollar-circle-line', 'payments.index', null],
-        ['Stok & Krat', 'ri-archive-line', 'stock.index', null],
-        ['Pengeluaran', 'ri-wallet-3-line', 'expenses.index', null],
-        ['Laporan', 'ri-bar-chart-box-line', 'reports.index', null],
-    ];
-@endphp
-
 <nav id="sidebar" class="sidebar-wrapper sidebar-dark">
     <div class="sidebar-content">
-        <div class="sidebar-brand">
-            <a href="{{ route('dashboard') }}">@include('partials.brand', ['tone' => 'light', 'size' => 30])</a>
+        <div class="sidebar-brand" style="height: 104px;">
+            <a href="{{ route('dashboard') }}">@include('partials.brand', ['tone' => 'light', 'size' => 84])</a>
         </div>
 
-        <ul class="sidebar-menu border-t border-white/10" data-simplebar style="height: calc(100% - 70px);">
-            @foreach ($menu as [$label, $icon, $route, $children])
-                @if ($children)
+        <ul class="sidebar-menu border-t border-white/10" data-simplebar style="height: calc(100% - 104px);">
+            {{-- Menu disaring dari izin peran pengguna (App\Support\Menu). Rute yang belum ada dinonaktifkan. --}}
+            @foreach (\App\Support\Menu::visibleFor(auth()->user()) as $item)
+                @if (isset($item['children']))
                     <li class="sidebar-dropdown">
-                        <a href="javascript:void(0)"><i class="{{ $icon }} font-normal me-2"></i>{{ $label }}</a>
+                        <a href="javascript:void(0)"><i class="{{ $item['icon'] }} font-normal me-2"></i>{{ $item['label'] }}</a>
                         <div class="sidebar-submenu">
                             <ul>
-                                @foreach ($children as [$childLabel, $childRoute])
-                                    <li><a href="{{ Route::has($childRoute) ? route($childRoute) : '#' }}">{{ $childLabel }}</a></li>
+                                @foreach ($item['children'] as $child)
+                                    <li><a href="{{ Route::has($child['route']) ? route($child['route']) : 'javascript:void(0)' }}">{{ $child['label'] }}</a></li>
                                 @endforeach
                             </ul>
                         </div>
                     </li>
                 @else
-                    <li class="{{ Route::is($route) ? 'active' : '' }}">
-                        <a href="{{ Route::has($route) ? route($route) : '#' }}"><i class="{{ $icon }} font-normal me-2"></i>{{ $label }}</a>
+                    <li class="{{ Route::is($item['route']) ? 'active' : '' }}">
+                        <a href="{{ Route::has($item['route']) ? route($item['route']) : 'javascript:void(0)' }}"><i class="{{ $item['icon'] }} font-normal me-2"></i>{{ $item['label'] }}</a>
                     </li>
                 @endif
             @endforeach

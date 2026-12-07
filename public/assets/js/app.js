@@ -139,7 +139,7 @@ function activateSidebarMenu() {
     if (!foundExactMatch) {
         links.forEach(link => {
             const linkPath = new URL(link.href, window.location.origin).pathname.replace(/\/$/, '');
-            if (currentPath.startsWith(linkPath)) {
+            if (linkPath !== '' && currentPath.startsWith(linkPath + '/')) {
                 markMenuItemActive(link);
             }
         });

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
@@ -24,7 +25,12 @@ class BuatOwner extends Command
 
         User::updateOrCreate(
             ['email' => $this->argument('email')],
-            ['name' => $this->option('name'), 'password' => Hash::make($password)],
+            [
+                'name' => $this->option('name'),
+                'password' => Hash::make($password),
+                'is_active' => true,
+                'role_id' => Role::firstOrCreate(['name' => 'Owner'], ['is_owner' => true, 'description' => 'Pemilik usaha, akses penuh'])->id,
+            ],
         );
 
         $this->info('Akun pemilik siap dipakai.');
