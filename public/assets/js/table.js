@@ -18,6 +18,7 @@
         document.body.classList.add('overflow-hidden');
         window.initMapPickers?.(body);
         window.initComboboxes?.(body);
+        window.initPurchaseLines?.(body);
         body.querySelector('input:not([type=hidden]):not([type=checkbox]), select, textarea')?.focus();
     }
 
@@ -62,7 +63,7 @@
         if (top) top.textContent = message || '';
 
         for (const [key, msgs] of Object.entries(errors || {})) {
-            const target = form.querySelector(`[data-error-for="${key.split('.')[0]}"]`);
+            const target = form.querySelector(`[data-error-for="${key}"]`) || form.querySelector(`[data-error-for="${key.split('.')[0]}"]`);
             if (target) target.textContent = msgs[0];
             else if (top && !top.textContent) top.textContent = msgs[0];
         }

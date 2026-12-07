@@ -21,7 +21,10 @@ class Menu
                 ['label' => 'Supplier', 'permission' => 'master.view', 'route' => 'master.suppliers.index'],
                 ['label' => 'Pelanggan', 'permission' => 'master.view', 'route' => 'master.customers.index'],
             ]],
-            ['label' => 'Pembelian', 'icon' => 'ri-shopping-basket-line', 'permission' => 'purchases.view', 'route' => 'purchases.index'],
+            ['label' => 'Pembelian', 'icon' => 'ri-shopping-basket-line', 'children' => [
+                ['label' => 'Daftar pembelian', 'permission' => 'purchases.view', 'route' => 'purchases.index'],
+                ['label' => 'Saldo awal', 'permission' => 'purchases.view', 'route' => 'opening.index'],
+            ]],
             ['label' => 'Penjualan', 'icon' => 'ri-shopping-cart-line', 'permission' => 'sales.view', 'route' => 'sales.index'],
             ['label' => 'Pembayaran', 'icon' => 'ri-money-dollar-circle-line', 'permission' => 'payments.view', 'route' => 'payments.index'],
             ['label' => 'Stok & Krat', 'icon' => 'ri-archive-line', 'permission' => 'stock.view', 'route' => 'stock.index'],

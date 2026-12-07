@@ -1,4 +1,4 @@
-{{-- Cari + jumlah baris per halaman. Urutan ikut dibawa lewat input tersembunyi. Variabel: $search, $perPage, $sort, $dir, opsional $placeholder. --}}
+{{-- Cari + jumlah baris per halaman. Urutan ikut dibawa lewat input tersembunyi. Variabel: $search, $perPage, $sort, $dir, opsional $placeholder dan $filtersView (view isian filter tambahan). --}}
 <form method="GET" class="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-gray-100">
     <input type="hidden" name="sort" value="{{ $sort }}">
     <input type="hidden" name="dir" value="{{ $dir }}">
@@ -8,6 +8,10 @@
         <input type="search" name="q" value="{{ $search }}" data-autosubmit placeholder="{{ $placeholder ?? 'Cari nama...' }}"
                class="form-input w-full ps-9 py-2 px-3 h-10 rounded-lg outline-none border border-gray-200 focus:border-primary focus:ring-0">
     </div>
+
+    @isset($filtersView)
+        @include($filtersView)
+    @endisset
 
     <label class="inline-flex items-center gap-2 text-sm text-slate-500">
         Tampilkan

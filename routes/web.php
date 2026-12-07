@@ -6,6 +6,8 @@ use App\Http\Controllers\Master\CustomerController;
 use App\Http\Controllers\Master\ProductController;
 use App\Http\Controllers\Master\SupplierController;
 use App\Http\Controllers\Master\UnitController;
+use App\Http\Controllers\Purchases\OpeningBalanceController;
+use App\Http\Controllers\Purchases\PurchaseController;
 use App\Http\Controllers\Settings\RoleController;
 use App\Http\Controllers\Settings\UserController;
 use Illuminate\Support\Facades\Route;
@@ -24,6 +26,8 @@ Route::middleware('auth')->group(function () {
     Route::prefix('master')->name('master.')->group(function () {
         Route::post('units/quick', [UnitController::class, 'quick'])->name('units.quick')->middleware('can:master.manage');
 
+        Route::get('suppliers/{id}', [SupplierController::class, 'show'])->name('suppliers.show')->whereNumber('id')->middleware('can:master.view');
+
         foreach ([
             'products' => ProductController::class,
             'units' => UnitController::class,
@@ -34,6 +38,22 @@ Route::middleware('auth')->group(function () {
             Route::resource($path, $controller)->only('index')->parameters([$path => 'id'])->middleware('can:master.view');
             Route::resource($path, $controller)->except(['index', 'show'])->parameters([$path => 'id'])->middleware('can:master.manage');
         }
+    });
+
+    Route::prefix('pembelian')->name('purchases.')->group(function () {
+        Route::get('/', [PurchaseController::class, 'index'])->name('index')->middleware('can:purchases.view');
+        Route::get('baru', [PurchaseController::class, 'create'])->name('create')->middleware('can:purchases.create');
+        Route::post('/', [PurchaseController::class, 'store'])->name('store')->middleware('can:purchases.create');
+        Route::get('{id}', [PurchaseController::class, 'show'])->name('show')->whereNumber('id')->middleware('can:purchases.view');
+        Route::get('{id}/ubah', [PurchaseController::class, 'edit'])->name('edit')->whereNumber('id')->middleware('can:purchases.edit');
+        Route::post('{id}/ubah', [PurchaseController::class, 'update'])->name('update')->whereNumber('id')->middleware('can:purchases.edit');
+        Route::post('{id}/batal', [PurchaseController::class, 'void'])->name('void')->whereNumber('id')->middleware('can:purchases.void');
+    });
+
+    Route::prefix('saldo-awal')->name('opening.')->group(function () {
+        Route::get('/', [OpeningBalanceController::class, 'index'])->name('index')->middleware('can:purchases.view');
+        Route::get('baru', [OpeningBalanceController::class, 'create'])->name('create')->middleware('can:purchases.create');
+        Route::post('/', [OpeningBalanceController::class, 'store'])->name('store')->middleware('can:purchases.create');
     });
 
     Route::prefix('pengaturan')->name('settings.')->group(function () {

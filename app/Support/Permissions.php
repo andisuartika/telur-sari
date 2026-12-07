@@ -15,7 +15,7 @@ class Permissions
         return [
             'dashboard' => ['label' => 'Dashboard', 'actions' => ['view' => 'Lihat dashboard']],
             'master' => ['label' => 'Data master (produk, satuan, supplier, pelanggan)', 'actions' => ['view' => 'Lihat', 'manage' => 'Tambah, ubah, hapus']],
-            'purchases' => ['label' => 'Pembelian', 'actions' => ['view' => 'Lihat', 'create' => 'Catat pembelian dan saldo awal', 'void' => 'Batalkan']],
+            'purchases' => ['label' => 'Pembelian', 'actions' => ['view' => 'Lihat', 'create' => 'Catat pembelian dan saldo awal', 'edit' => 'Ubah pembelian', 'void' => 'Batalkan']],
             'sales' => ['label' => 'Penjualan', 'actions' => ['view' => 'Lihat', 'create' => 'Buat nota', 'void' => 'Batalkan nota']],
             'payments' => ['label' => 'Pembayaran', 'actions' => ['view' => 'Lihat', 'create' => 'Terima pembayaran', 'void' => 'Batalkan pembayaran']],
             'stock' => ['label' => 'Stok dan krat', 'actions' => ['view' => 'Lihat', 'adjust' => 'Penyesuaian stok (rusak, selisih hitung)']],

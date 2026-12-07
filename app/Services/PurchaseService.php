@@ -35,6 +35,79 @@ class PurchaseService
         });
     }
 
+    /** Pembelian boleh diubah barangnya hanya selama tidak ada batch yang terjual atau disesuaikan. */
+    public function isUntouched(Purchase $purchase): bool
+    {
+        return $purchase->batches->every(fn (Batch $b) => $b->qty_remaining === $b->qty_in);
+    }
+
+    /**
+     * Ubah pembelian. Info nota (supplier, tanggal, nomor, catatan) selalu bisa diubah.
+     * Barang hanya bisa diubah selama stoknya belum tersentuh; `$lines = null` berarti barang tidak diubah.
+     * Baris dengan `batch_id` memperbarui batch itu di tempat, baris tanpa `batch_id` menjadi batch baru,
+     * dan batch yang tidak ada lagi di daftar dihapus (hanya jika belum punya riwayat penjualan atau penyesuaian).
+     *
+     * @param  array<int, array<string,mixed>>|null  $lines
+     */
+    public function update(Purchase $purchase, array $header, ?array $lines): Purchase
+    {
+        if ($lines !== null && $lines === []) {
+            throw new BusinessRuleException('Pembelian harus punya minimal satu baris.');
+        }
+
+        return DB::transaction(function () use ($purchase, $header, $lines) {
+            $purchase = Purchase::lockForUpdate()->findOrFail($purchase->id);
+
+            if ($purchase->voided_at) {
+                throw new BusinessRuleException('Pembelian yang sudah dibatalkan tidak bisa diubah.');
+            }
+
+            $batches = $purchase->batches()->lockForUpdate()->get()->keyBy('id');
+            $purchase->update($header);
+
+            if ($lines === null) {
+                $purchase->batches()->update(['received_at' => $header['purchased_at']]);
+
+                return $purchase;
+            }
+
+            if (! $this->isUntouched($purchase->setRelation('batches', $batches->values()))) {
+                throw new BusinessRuleException('Stok dari pembelian ini sudah terpakai, barangnya tidak bisa diubah. Gunakan penyesuaian stok untuk koreksi.');
+            }
+
+            $keep = [];
+            foreach ($lines as $line) {
+                $batch = isset($line['batch_id']) && $line['batch_id'] !== '' ? $batches->get((int) $line['batch_id']) : null;
+
+                if (isset($line['batch_id']) && $line['batch_id'] !== '' && ! $batch) {
+                    throw new BusinessRuleException('Baris barang tidak cocok dengan pembelian ini. Muat ulang halaman.');
+                }
+
+                if ($batch) {
+                    // Isi per kemasan lama dipertahankan selama produknya sama.
+                    if ((int) $line['product_id'] === $batch->product_id) {
+                        $line['units_per_pack'] = $batch->units_per_pack;
+                    }
+                    $batch->update($this->batchAttributes($line, $header['purchased_at']));
+                    $keep[] = $batch->id;
+                } else {
+                    $keep[] = $this->createBatch($line, $header['purchased_at'], $purchase->id)->id;
+                }
+            }
+
+            foreach ($batches->except($keep) as $gone) {
+                if ($gone->saleItems()->exists() || $gone->adjustments()->exists()) {
+                    throw new BusinessRuleException('Barang ini sudah punya riwayat penjualan atau penyesuaian, tidak bisa dihapus dari pembelian.');
+                }
+                $gone->delete();
+            }
+
+            $purchase->update(['total' => (int) $purchase->batches()->sum('total_cost')]);
+
+            return $purchase;
+        });
+    }
+
     /** Stok yang sudah ada di gudang saat sistem mulai dipakai. Tidak dihitung sebagai pembelian. */
     public function openingBalance(array $line, string $date): Batch
     {
@@ -71,6 +144,12 @@ class PurchaseService
 
     private function createBatch(array $line, string $date, ?int $purchaseId): Batch
     {
+        return Batch::create($this->batchAttributes($line, $date) + ['purchase_id' => $purchaseId]);
+    }
+
+    /** @return array<string,mixed> */
+    private function batchAttributes(array $line, string $date): array
+    {
         // Isi per kemasan dicatat di batch, jadi riwayat tidak berubah kalau pengaturan produk diganti.
         $perPack = (int) ($line['units_per_pack'] ?? Product::findOrFail($line['product_id'])->units_per_pack);
         $packs = (int) ($line['packs'] ?? 0);
@@ -88,8 +167,7 @@ class PurchaseService
 
         $cost = (int) round($qty * $price / $perPack);
 
-        return Batch::create([
-            'purchase_id' => $purchaseId,
+        return [
             'product_id' => $line['product_id'],
             'received_at' => $date,
             'units_per_pack' => $perPack,
@@ -99,6 +177,6 @@ class PurchaseService
             'total_cost' => $cost,
             'cost_remaining' => $cost,
             'suggested_price_per_pack' => $line['suggested_price_per_pack'] ?? null,
-        ]);
+        ];
     }
 }
