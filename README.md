@@ -9,27 +9,28 @@ catatan krat, telur retak, dan laporan laba.
 composer install
 cp .env.example .env
 php artisan key:generate
-touch database/database.sqlite
+docker compose up -d --wait   # MySQL 8.4 di Docker (database telur_sari dibuat otomatis)
 php artisan migrate --seed
 php artisan test
-php artisan tinker   # buat akun pemilik (halaman login menyusul bersama template)
+php artisan owner:buat email@anda.com --name="Nama Anda"   # buat akun pemilik (kata sandi ditanyakan)
+npm install && npm run build
 php artisan serve
 ```
 
-Tampilan admin menyusul memakai template sendiri.
-
-Database lokal memakai SQLite. Untuk hosting, ganti `DB_*` di `.env` ke MySQL.
+Database memakai MySQL di Docker (`compose.yaml`; data tersimpan di volume `mysql_data`, hentikan dengan `docker compose down`). Atur `DB_*` di `.env` (bawaan: root tanpa kata sandi, database `telur_sari`). Tes otomatis tetap memakai SQLite in-memory.
 
 ## Status
 
 - [x] Migration, model, service, seeder (master dari Excel), tes alur utama
-- [ ] Layar admin (template sendiri): master, pembelian, penjualan, pembayaran, krat, penyesuaian stok, laporan
+- [x] Layout, login, dashboard (stok, piutang, grafik)
+- [x] Master produk (satuan dinamis), supplier, pelanggan
+- [x] Peran dan izin dinamis (RBAC), kelola pengguna
+- [ ] Layar pembelian, penjualan, pembayaran, krat, penyesuaian stok, pengeluaran, laporan
 - [ ] Cetak nota thermal (opsional)
-- [ ] Login pemilik
 
 ## Aturan penting
 
-- Uang disimpan sebagai rupiah bulat, stok dalam butir. 1 kerat = 30 butir (`EGGS_PER_TRAY`).
+- Uang disimpan sebagai rupiah bulat, stok dalam satuan dasar produk (telur: butir, 1 kerat = 30 butir). Satuan dan isi kemasan diatur per produk.
 - Satu baris penjualan = satu batch. Ambil dari dua batch berarti dua baris.
 - Layar tidak boleh mengubah stok atau tagihan langsung. Selalu lewat `app/Services`:
   `PurchaseService`, `SaleService`, `PaymentService`, `StockService`, `ReportService`.

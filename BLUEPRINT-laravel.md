@@ -13,7 +13,8 @@ krat, telur retak, dan laporan laba. Menggantikan pencatatan Excel.
 
 | Hal | Keputusan |
 | --- | --- |
-| Pengguna | Owner sendiri. Peran karyawan menyusul |
+| Pengguna | Owner, plus peran lain yang dibuat sendiri dari layar (RBAC dinamis, lihat bagian 6a) |
+| Produk | Awalnya telur saja. Sekarang dinamis: tiap produk punya satuan dasar, satuan kemasan, dan isi per kemasan (keputusan 7 Des 2026) |
 | Perangkat | PC, tablet atau HP. Diinput sore hari setelah transaksi |
 | Internet | Cukup stabil, sistem online |
 | Pemilihan batch | Dipilih sendiri, bukan FIFO otomatis |
@@ -31,7 +32,7 @@ krat, telur retak, dan laporan laba. Menggantikan pencatatan Excel.
 | Database | SQLite untuk lokal, MySQL untuk hosting |
 | Tampilan | Template admin sendiri (belum ditetapkan). **Tidak memakai Filament.** Pakai hanya template yang lisensinya sah |
 | Uang | Integer rupiah, tidak pernah float atau decimal |
-| Stok | Integer butir. 1 kerat = 30 butir (`config/telur.php`) |
+| Stok | Integer dalam satuan dasar produk (telur: butir; beras: kg). Isi per kemasan diatur per produk (telur: 1 kerat = 30 butir) dan disalin ke tiap batch/nota |
 | Zona waktu | Asia/Makassar |
 | Tes | PHPUnit |
 
@@ -40,10 +41,11 @@ krat, telur retak, dan laporan laba. Menggantikan pencatatan Excel.
 ```
 app/Enums/        SaleUnit, SaleStatus, PaymentMethod, AdjustmentReason, TrayType
 app/Exceptions/   BusinessRuleException (pesannya siap ditampilkan ke pengguna)
-app/Models/       EggType, Supplier, Customer, Purchase, Batch, StockAdjustment,
+app/Models/       Product, Role, Supplier, Customer, Purchase, Batch, StockAdjustment,
                   Sale, SaleItem, Payment, PaymentAllocation, TrayMovement, Expense
-app/Services/     PurchaseService, SaleService, PaymentService, StockService, ReportService
-config/telur.php  isi kerat, jatuh tempo default
+app/Services/     PurchaseService, SaleService, PaymentService, StockService, ReportService, DashboardService (baca saja)
+app/Support/      Format (rupiah, stok), Permissions (daftar izin), Menu (sidebar + halaman awal)
+config/telur.php  jatuh tempo default
 database/         migration dan DatabaseSeeder (master dari Excel)
 tests/Feature/TelurSariTest.php
 ```
@@ -52,13 +54,16 @@ tests/Feature/TelurSariTest.php
 
 | Tabel | Isi pokok |
 | --- | --- |
-| egg_types | name, is_active |
+| products | name, unit (satuan dasar), pack_unit (kemasan), units_per_pack, is_active |
+| units | name (unik), is_active. Master satuan, bawaan hanya butir dan kerat; produk memilih satuan dasar dan kemasan dari sini (nama disimpan sebagai teks, ganti nama ikut memperbarui produk) |
+| roles | name, description, is_owner, permissions (JSON daftar izin) |
+| users | + role_id, is_active |
 | suppliers, customers | name, phone, address |
 | purchases | supplier_id, purchased_at, invoice_no, total, voided_at, void_reason |
-| batches | purchase_id (kosong = saldo awal), egg_type_id, received_at, eggs_per_tray, qty_in, qty_remaining, price_per_tray, total_cost, cost_remaining, suggested_price_per_tray |
+| batches | purchase_id (kosong = saldo awal), product_id, received_at, units_per_pack, qty_in, qty_remaining, price_per_pack, total_cost, cost_remaining, suggested_price_per_pack |
 | stock_adjustments | batch_id, adjusted_at, qty (negatif = berkurang), cost, reason, note |
 | sales | number, customer_id, sold_at, due_at, total, paid_amount, status, voided_at, void_reason |
-| sale_items | sale_id, batch_id, egg_type_id, quantity, unit (tray/egg), eggs_per_tray, total_eggs, unit_price, subtotal, cost |
+| sale_items | sale_id, batch_id, product_id, quantity, unit (pack/base), units_per_pack, total_units, unit_price, subtotal, cost |
 | payments | customer_id, paid_at, amount, method, voided_at, void_reason |
 | payment_allocations | payment_id, sale_id, amount |
 | tray_movements | customer_id, sale_id, moved_at, tray_type (paper/plastic), qty_out, qty_in |
@@ -78,6 +83,15 @@ tests/Feature/TelurSariTest.php
 8. Saldo awal adalah stok, bukan pembelian.
 9. Laba bersih = omzet - HPP - kerugian telur rusak - pengeluaran. Arus kas = uang diterima - pembelian - pengeluaran.
 
+## 6a. RBAC dinamis
+
+- Peran dibuat dan diatur dari layar (`/pengaturan/roles`), pengguna diberi satu peran (`/pengaturan/users`).
+- Daftar izin didefinisikan di `app/Support/Permissions.php` (modul + aksi, mis. `sales.create`). Menambah modul baru = tambah barisnya di sana, lalu centang di peran yang berhak. Izin dijaga lewat `can:` di rute dan `@can` di tampilan.
+- Izin aksi otomatis menyertakan `*.view` modulnya.
+- Peran **Owner** (`is_owner`) selalu punya semua izin, termasuk izin baru, tidak bisa diubah atau dihapus. Harus selalu ada minimal satu pemilik aktif. Akun tidak bisa menonaktifkan diri sendiri.
+- Akun nonaktif tidak bisa masuk dan sesi lamanya langsung ditolak.
+- Menu sidebar dan halaman awal dihitung dari izin (`app/Support/Menu.php`). Menu baru ditambahkan di file itu.
+
 ## 7. Pemakaian service
 
 | Pemanggilan | Fungsi |
@@ -89,23 +103,26 @@ tests/Feature/TelurSariTest.php
 | `SaleService::void($sale, $reason)` | Batalkan nota |
 | `PaymentService::receive($customerId, $amount, $method, $date, $allocations)` | Terima cicilan atau pelunasan |
 | `PaymentService::void($payment, $reason)` | Batalkan pembayaran |
-| `StockService::adjust($batch, $qty, $reason, $date, $note)` | Retak, busuk, selisih hitung |
+| `StockService::adjust($batch, $qty, $reason, $date, $note)` | Rusak/retak, busuk, selisih hitung |
 | `ReportService::summary($from, $to)` | Omzet, HPP, laba, arus kas |
 
 ## 8. Yang belum dikerjakan
 
 Urutan:
 
-1. Pasang template, layout dasar, login owner.
-2. Dashboard: stok per jenis dan per batch, piutang jatuh tempo.
-3. Master: jenis telur, supplier, pelanggan.
+Selesai: (1) template, layout, login; (2) dashboard; (3) master produk, supplier, pelanggan; produk dinamis; RBAC dinamis.
+
+Berikutnya:
+
 4. Pembelian dan saldo awal.
 5. Penjualan (form cepat, pilih batch, peringatan bila harga di bawah modal) dan pembayaran.
 6. Krat dan penyesuaian stok.
 7. Pengeluaran, laporan harian/bulanan, export Excel/PDF.
 8. Cetak nota thermal (opsional), diuji dengan HP dan printer milik owner.
 
-Controller, route, dan FormRequest belum ada sama sekali.
+Controller, route, dan FormRequest sudah ada untuk login, dashboard, master, pengguna, dan peran. Belum ada untuk pembelian ke atas.
+
+Catatan krat: pelacakan krat (kertas/plastik) masih spesifik telur (`TrayType`). Kalau produk non-telur perlu wadah yang dipinjamkan, jadikan pengaturan per produk saat mengerjakan tahap 6.
 
 ## 9. Menjalankan
 
@@ -113,5 +130,5 @@ Lihat `README.md`.
 
 ## 10. Status tes
 
-11 tes di `tests/Feature/TelurSariTest.php` lulus (PHP 8.3, memakai `vendor` pinjaman dari proyek lain).
-Belum dijalankan setelah `composer install` di Mac. Jalankan `php artisan test` sebagai langkah pertama.
+58 tes lulus (`php artisan test`): alur utama (`TelurSariTest`), login, dashboard, master, produk non-telur, RBAC, dan master satuan.
+Setelah menarik perubahan, jalankan `php artisan migrate` untuk upgrade database lama (data tetap, akun lama otomatis jadi Owner).
