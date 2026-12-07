@@ -60,10 +60,10 @@ class ProductController extends MasterController
     protected function columns(): array
     {
         return [
-            ['Nama', fn (Product $e) => $e->name],
-            ['Satuan', fn (Product $e) => $e->packRule()],
-            ['Stok', fn (Product $e) => $e->format((int) $e->batches_sum_qty_remaining)],
-            ['Status', fn (Product $e) => $e->is_active ? 'Aktif' : 'Nonaktif'],
+            ['Nama', fn (Product $e) => $e->name, 'name'],
+            ['Satuan', fn (Product $e) => $e->packRule(), 'unit'],
+            ['Stok', fn (Product $e) => $e->format((int) $e->batches_sum_qty_remaining), 'batches_sum_qty_remaining'],
+            ['Status', fn (Product $e) => $e->is_active ? 'Aktif' : 'Nonaktif', 'is_active'],
         ];
     }
 

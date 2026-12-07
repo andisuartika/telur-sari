@@ -1,0 +1,21 @@
+{{-- Cari + jumlah baris per halaman. Urutan ikut dibawa lewat input tersembunyi. Variabel: $search, $perPage, $sort, $dir, opsional $placeholder. --}}
+<form method="GET" class="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-gray-100">
+    <input type="hidden" name="sort" value="{{ $sort }}">
+    <input type="hidden" name="dir" value="{{ $dir }}">
+
+    <div class="relative w-full sm:max-w-sm">
+        <i class="ri-search-line absolute top-1/2 -translate-y-1/2 inset-s-3 text-slate-400"></i>
+        <input type="search" name="q" value="{{ $search }}" data-autosubmit placeholder="{{ $placeholder ?? 'Cari nama...' }}"
+               class="form-input w-full ps-9 py-2 px-3 h-10 rounded-lg outline-none border border-gray-200 focus:border-primary focus:ring-0">
+    </div>
+
+    <label class="inline-flex items-center gap-2 text-sm text-slate-500">
+        Tampilkan
+        <select name="per_page" data-autosubmit-change class="form-select h-10 py-1 ps-3 pe-8 rounded-lg border border-gray-200 focus:border-primary focus:ring-0 text-slate-700">
+            @foreach ([10, 25, 50, 100] as $n)
+                <option value="{{ $n }}" @selected($perPage === $n)>{{ $n }}</option>
+            @endforeach
+        </select>
+        baris
+    </label>
+</form>

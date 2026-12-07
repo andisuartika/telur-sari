@@ -46,9 +46,9 @@ class CustomerController extends MasterController
     protected function columns(): array
     {
         return [
-            ['Nama', fn (Customer $c) => $c->name],
-            ['Telepon', fn (Customer $c) => $c->phone ?: '-'],
-            ['Nota', fn (Customer $c) => (string) $c->sales_count],
+            ['Nama', fn (Customer $c) => $c->name, 'name'],
+            ['Telepon', fn (Customer $c) => $c->phone ?: '-', 'phone'],
+            ['Nota', fn (Customer $c) => (string) $c->sales_count, 'sales_count'],
             ['Piutang', fn (Customer $c) => Format::rupiah((int) $c->open_total - (int) $c->open_paid)],
         ];
     }

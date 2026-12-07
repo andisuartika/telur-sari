@@ -31,4 +31,9 @@
         </footer>
     </main>
 </div>
+
+@include('partials.modal')
+@push('scripts')
+    <script src="{{ asset('assets/js/table.js') }}?v={{ filemtime(public_path('assets/js/table.js')) }}"></script>
+@endpush
 @endsection

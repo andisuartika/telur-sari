@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Master;
 use App\Http\Requests\Master\UnitRequest;
 use App\Models\Product;
 use App\Models\Unit;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 
 class UnitController extends MasterController
@@ -45,14 +47,14 @@ class UnitController extends MasterController
     protected function columns(): array
     {
         return [
-            ['Nama', fn (Unit $e) => $e->name],
+            ['Nama', fn (Unit $e) => $e->name, 'name'],
             ['Dipakai produk', fn (Unit $e) => $e->productCount().' produk'],
-            ['Status', fn (Unit $e) => $e->is_active ? 'Aktif' : 'Nonaktif'],
+            ['Status', fn (Unit $e) => $e->is_active ? 'Aktif' : 'Nonaktif', 'is_active'],
         ];
     }
 
     /** Produk menyimpan nama satuan sebagai teks, jadi ganti nama harus ikut memperbarui produk. */
-    public function update(int $id): RedirectResponse
+    public function update(int $id): RedirectResponse|JsonResponse
     {
         $unit = Unit::findOrFail($id);
         $data = app(UnitRequest::class)->validated();
@@ -65,19 +67,17 @@ class UnitController extends MasterController
             Product::where('pack_unit', $old)->update(['pack_unit' => $unit->name]);
         }
 
-        return redirect()->route($this->routeBase().'.index')->with('success', 'Satuan berhasil diperbarui.');
+        return $this->done('Satuan berhasil diperbarui.');
     }
 
-    public function destroy(int $id): RedirectResponse
+    protected function deleteItem(Model $item): ?string
     {
-        $unit = Unit::findOrFail($id);
-
-        if (($count = $unit->productCount()) > 0) {
-            return back()->with('error', "Satuan \"{$unit->name}\" dipakai {$count} produk dan tidak bisa dihapus. Nonaktifkan saja lewat tombol ubah.");
+        if (($count = $item->productCount()) > 0) {
+            return "Satuan \"{$item->name}\" dipakai {$count} produk dan tidak bisa dihapus. Nonaktifkan saja lewat tombol ubah.";
         }
 
-        $unit->delete();
+        $item->delete();
 
-        return redirect()->route($this->routeBase().'.index')->with('success', "Satuan \"{$unit->name}\" dihapus.");
+        return null;
     }
 }

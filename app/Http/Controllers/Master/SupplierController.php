@@ -45,10 +45,10 @@ class SupplierController extends MasterController
     protected function columns(): array
     {
         return [
-            ['Nama', fn (Supplier $s) => $s->name],
-            ['Telepon', fn (Supplier $s) => $s->phone ?: '-'],
+            ['Nama', fn (Supplier $s) => $s->name, 'name'],
+            ['Telepon', fn (Supplier $s) => $s->phone ?: '-', 'phone'],
             ['Alamat', fn (Supplier $s) => $s->address ?: '-'],
-            ['Pembelian', fn (Supplier $s) => (string) $s->purchases_count],
+            ['Pembelian', fn (Supplier $s) => (string) $s->purchases_count, 'purchases_count'],
         ];
     }
 
