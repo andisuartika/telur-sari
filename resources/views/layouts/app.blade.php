@@ -1,0 +1,34 @@
+@extends('layouts.base')
+
+@section('body')
+<div class="page-wrapper toggled">
+    @include('partials.sidebar')
+
+    <main class="page-content bg-gray-50">
+        @include('partials.navbar')
+
+        <div class="container-fluid relative px-3">
+            <div class="layout-specing">
+                <div class="md:flex justify-between items-center">
+                    <h5 class="text-lg font-semibold">@yield('heading', View::yieldContent('title'))</h5>
+                </div>
+
+                @if (session('success'))
+                    <div class="mt-4 rounded-md bg-green-50 text-green-700 px-4 py-3">{{ session('success') }}</div>
+                @endif
+                @if (session('error'))
+                    <div class="mt-4 rounded-md bg-red-50 text-red-700 px-4 py-3">{{ session('error') }}</div>
+                @endif
+
+                <div class="mt-6">
+                    @yield('content')
+                </div>
+            </div>
+        </div>
+
+        <footer class="shadow-sm bg-white px-6 py-4">
+            <p class="mb-0 text-slate-400 sm:text-start text-center">© {{ date('Y') }} Telur Sari</p>
+        </footer>
+    </main>
+</div>
+@endsection
