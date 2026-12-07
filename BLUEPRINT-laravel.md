@@ -121,17 +121,17 @@ tests/Feature/TelurSariTest.php
 
 Urutan:
 
-Selesai: (1) template, layout, login; (2) dashboard; (3) master produk, supplier, pelanggan; produk dinamis; RBAC dinamis; (4) pembelian, saldo awal, dan detail supplier.
+Selesai: (1) template, layout, login; (2) dashboard; (3) master produk, supplier, pelanggan; produk dinamis; RBAC dinamis; (4) pembelian (tunai/transfer/kredit dengan hutang supplier), saldo awal, dan detail supplier; (5) penjualan, pembayaran pelanggan, dan detail pelanggan.
 
 Berikutnya:
 
 4. ~~Pembelian dan saldo awal~~ (selesai): `/pembelian` (daftar dengan cari, filter status/tanggal, urut; form banyak barang; detail; batalkan dengan alasan), `/saldo-awal` (stok awal, bukan pembelian), dan halaman detail supplier `/master/suppliers/{id}` (profil, peta, statistik, riwayat pembelian). Saldo awal belum bisa dikoreksi di sini; koreksi lewat penyesuaian stok (tahap 6). Pelanggan nanti sama: halaman detail dengan riwayat penjualan dan pembayaran (tahap 5). `credit_limit` dan `payment_term_days` pelanggan baru dipakai (peringatan batas piutang, jatuh tempo bawaan) saat form penjualan dibuat. `payment_term_days` supplier dipakai sebagai jatuh tempo bawaan pembelian kredit (kosong = `telur.default_due_days`).
-5. Penjualan (form cepat, pilih batch, peringatan bila harga di bawah modal) dan pembayaran.
+5. ~~Penjualan dan pembayaran~~ (selesai): `/penjualan` (daftar dengan cari, filter status/tanggal, urut; form banyak baris di modal dengan pilihan batch, jual per kemasan atau satuan, peringatan harga di bawah modal dan stok kurang, DP/lunas langsung; detail dengan laba per baris; batalkan dengan alasan), `/pembayaran` (daftar, terima pembayaran untuk satu nota atau melunasi nota terlama dulu, batalkan), dan halaman detail pelanggan `/master/customers/{id}` (profil, peta, piutang dan batas piutang, riwayat nota dan pembayaran). Batas piutang pelanggan hanya peringatan di form, tidak memblokir. Nota belum bisa diubah (batalkan lalu buat ulang). Krat belum ada di form penjualan: dikerjakan di tahap 6 (`SaleService` sudah menerima `$trays`).
 6. Krat dan penyesuaian stok.
 7. Pengeluaran, laporan harian/bulanan, export Excel/PDF.
 8. Cetak nota thermal (opsional), diuji dengan HP dan printer milik owner.
 
-Controller, route, dan FormRequest sudah ada untuk login, dashboard, master, pengguna, peran, pembelian, dan saldo awal. Belum ada untuk penjualan ke atas.
+Controller, route, dan FormRequest sudah ada untuk login, dashboard, master, pengguna, peran, pembelian, saldo awal, penjualan, dan pembayaran. Belum ada untuk krat, stok, pengeluaran, dan laporan.
 
 Catatan krat: pelacakan krat (kertas/plastik) masih spesifik telur (`TrayType`). Kalau produk non-telur perlu wadah yang dipinjamkan, jadikan pengaturan per produk saat mengerjakan tahap 6.
 
