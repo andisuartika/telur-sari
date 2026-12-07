@@ -28,13 +28,16 @@ Route::middleware('auth')->group(function () {
             'suppliers' => SupplierController::class,
             'customers' => CustomerController::class,
         ] as $path => $controller) {
+            Route::delete($path, [$controller, 'bulkDestroy'])->name("$path.bulk-destroy")->middleware('can:master.manage');
             Route::resource($path, $controller)->only('index')->parameters([$path => 'id'])->middleware('can:master.view');
             Route::resource($path, $controller)->except(['index', 'show'])->parameters([$path => 'id'])->middleware('can:master.manage');
         }
     });
 
     Route::prefix('pengaturan')->name('settings.')->group(function () {
+        Route::delete('roles', [RoleController::class, 'bulkDestroy'])->name('roles.bulk-destroy')->middleware('can:roles.manage');
         Route::resource('roles', RoleController::class)->except('show')->parameters(['roles' => 'id'])->middleware('can:roles.manage');
+        Route::post('users/bulk-status', [UserController::class, 'bulkStatus'])->name('users.bulk-status')->middleware('can:users.manage');
         Route::resource('users', UserController::class)->except(['show', 'destroy'])->parameters(['users' => 'id'])->middleware('can:users.manage');
     });
 });
