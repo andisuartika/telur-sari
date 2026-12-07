@@ -42,7 +42,7 @@
                     @elseif ($type === 'textarea')
                         <textarea id="{{ $name }}" name="{{ $name }}" rows="3" class="{{ $input }}">{{ old($name, $item->{$name}) }}</textarea>
                     @else
-                        <input id="{{ $name }}" name="{{ $name }}" type="{{ $type === 'number' ? 'number' : 'text' }}" @if ($type === 'number') min="{{ in_array($name, ['payment_term_days', 'credit_limit'], true) ? 0 : 1 }}" @endif value="{{ old($name, $item->{$name}) }}" @if ($placeholder !== '') placeholder="{{ $placeholder }}" @endif
+                        <input id="{{ $name }}" name="{{ $name }}" type="text" @if ($type === 'number') data-thousands inputmode="numeric" @endif value="{{ old($name, $item->{$name}) }}" @if ($placeholder !== '') placeholder="{{ $placeholder }}" @endif
                                class="{{ $input }}" @if ($loop->first) autofocus @endif>
                     @endif
                 @endif
