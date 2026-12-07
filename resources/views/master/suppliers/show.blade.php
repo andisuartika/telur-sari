@@ -11,7 +11,7 @@
         ['Jumlah pembelian', number_format($stats['count'], 0, ',', '.'), 'Tidak termasuk yang dibatalkan', 'ri-shopping-basket-line', 'bg-indigo-50 text-primary'],
         ['Total belanja', Format::rupiah($stats['total']), 'Dari seluruh pembelian aktif', 'ri-money-dollar-circle-line', 'bg-emerald-50 text-emerald-600'],
         ['Pembelian terakhir', $stats['last'] ? \Illuminate\Support\Carbon::parse($stats['last'])->format('d/m/Y') : '-', $stats['last'] ? \Illuminate\Support\Carbon::parse($stats['last'])->diffForHumans() : 'Belum ada pembelian', 'ri-calendar-check-line', 'bg-amber-50 text-amber-600'],
-        ['Tempo bayar', $supplier->payment_term_days === null ? 'Tunai' : $supplier->payment_term_days.' hari', 'Pembelian dicatat sebagai lunas', 'ri-time-line', 'bg-sky-50 text-sky-600'],
+        ['Hutang ke supplier', Format::rupiah($stats['debt']), $stats['overdue'] > 0 ? $stats['overdue'].' nota lewat jatuh tempo' : ($stats['debt'] > 0 ? 'Belum ada yang lewat tempo' : 'Tidak ada hutang'), 'ri-hand-coin-line', $stats['overdue'] > 0 ? 'bg-rose-50 text-rose-600' : 'bg-sky-50 text-sky-600'],
     ];
 @endphp
 
@@ -99,11 +99,8 @@
                                 <td class="py-4 px-4 max-w-xs"><span class="block truncate" title="{{ $items }}">{{ $items }}</span></td>
                                 <td class="py-4 px-4 text-end font-semibold whitespace-nowrap {{ $p->voided_at ? 'line-through' : '' }}">{{ Format::rupiah($p->total) }}</td>
                                 <td class="py-4 px-4">
-                                    @if ($p->voided_at)
-                                        <span class="text-xs font-semibold rounded-full px-2.5 py-1 bg-rose-50 text-rose-600">Dibatalkan</span>
-                                    @else
-                                        <span class="text-xs font-semibold rounded-full px-2.5 py-1 bg-emerald-50 text-emerald-600">Aktif</span>
-                                    @endif
+                                    @include('purchases._pay_badge', ['__p' => $p])
+<div class="mt-1.5">@include('purchases._pay_method', ['__p' => $p])</div>
                                 </td>
                                 <td class="py-4 pe-6 ps-4 text-end">
                                     @can('purchases.view')
@@ -144,6 +141,10 @@
                 <div class="flex items-start gap-3">
                     <span class="size-9 rounded-lg bg-gray-50 text-slate-400 inline-flex items-center justify-center shrink-0 text-lg"><i class="ri-phone-line"></i></span>
                     <div class="min-w-0"><dt class="text-slate-400 text-xs">Telepon</dt><dd class="m-0 font-semibold">{{ $supplier->phone ?: '-' }}</dd></div>
+                </div>
+                <div class="flex items-start gap-3">
+                    <span class="size-9 rounded-lg bg-gray-50 text-slate-400 inline-flex items-center justify-center shrink-0 text-lg"><i class="ri-time-line"></i></span>
+                    <div class="min-w-0"><dt class="text-slate-400 text-xs">Tempo bayar</dt><dd class="m-0 font-semibold">{{ $supplier->payment_term_days === null ? 'Tunai' : $supplier->payment_term_days.' hari' }}</dd></div>
                 </div>
                 <div class="flex items-start gap-3">
                     <span class="size-9 rounded-lg bg-gray-50 text-slate-400 inline-flex items-center justify-center shrink-0 text-lg"><i class="ri-bank-card-line"></i></span>
