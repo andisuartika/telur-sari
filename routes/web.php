@@ -47,6 +47,9 @@ Route::middleware('auth')->group(function () {
         Route::get('{id}', [PurchaseController::class, 'show'])->name('show')->whereNumber('id')->middleware('can:purchases.view');
         Route::get('{id}/ubah', [PurchaseController::class, 'edit'])->name('edit')->whereNumber('id')->middleware('can:purchases.edit');
         Route::post('{id}/ubah', [PurchaseController::class, 'update'])->name('update')->whereNumber('id')->middleware('can:purchases.edit');
+        Route::get('{id}/bayar', [PurchaseController::class, 'payForm'])->name('pay.form')->whereNumber('id')->middleware('can:purchases.pay');
+        Route::post('{id}/bayar', [PurchaseController::class, 'pay'])->name('pay')->whereNumber('id')->middleware('can:purchases.pay');
+        Route::post('{id}/bayar/{paymentId}/batal', [PurchaseController::class, 'voidPayment'])->name('pay.void')->whereNumber(['id', 'paymentId'])->middleware('can:purchases.pay');
         Route::post('{id}/batal', [PurchaseController::class, 'void'])->name('void')->whereNumber('id')->middleware('can:purchases.void');
     });
 

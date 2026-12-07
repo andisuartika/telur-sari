@@ -6,6 +6,9 @@ use App\Exceptions\BusinessRuleException;
 use App\Models\Batch;
 use App\Models\Product;
 use App\Models\Purchase;
+use App\Models\PurchasePayment;
+use App\Support\Format;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class PurchaseService
@@ -22,6 +25,8 @@ class PurchaseService
             throw new BusinessRuleException('Pembelian harus punya minimal satu baris.');
         }
 
+        $header = $this->terms($header);
+
         return DB::transaction(function () use ($header, $lines) {
             $purchase = Purchase::create($header);
 
@@ -30,6 +35,7 @@ class PurchaseService
             }
 
             $purchase->update(['total' => (int) $purchase->batches()->sum('total_cost')]);
+            $this->syncPaid($purchase);
 
             return $purchase;
         });
@@ -55,6 +61,8 @@ class PurchaseService
             throw new BusinessRuleException('Pembelian harus punya minimal satu baris.');
         }
 
+        $header = $this->terms($header);
+
         return DB::transaction(function () use ($purchase, $header, $lines) {
             $purchase = Purchase::lockForUpdate()->findOrFail($purchase->id);
 
@@ -62,11 +70,16 @@ class PurchaseService
                 throw new BusinessRuleException('Pembelian yang sudah dibatalkan tidak bisa diubah.');
             }
 
+            if ($purchase->isCredit() && $header['payment_method'] !== 'credit' && $this->activePaid($purchase) > 0) {
+                throw new BusinessRuleException('Pembelian ini sudah punya pembayaran cicilan. Batalkan pembayarannya dulu sebelum mengubah cara bayar.');
+            }
+
             $batches = $purchase->batches()->lockForUpdate()->get()->keyBy('id');
             $purchase->update($header);
 
             if ($lines === null) {
                 $purchase->batches()->update(['received_at' => $header['purchased_at']]);
+                $this->syncPaid($purchase);
 
                 return $purchase;
             }
@@ -103,8 +116,55 @@ class PurchaseService
             }
 
             $purchase->update(['total' => (int) $purchase->batches()->sum('total_cost')]);
+            $this->syncPaid($purchase);
 
             return $purchase;
+        });
+    }
+
+    /**
+     * Bayar hutang pembelian kredit, sebagian (cicilan) atau lunas.
+     */
+    public function pay(Purchase $purchase, int $amount, string $method, string $date, ?string $note = null): PurchasePayment
+    {
+        return DB::transaction(function () use ($purchase, $amount, $method, $date, $note) {
+            $purchase = Purchase::lockForUpdate()->findOrFail($purchase->id);
+
+            if ($purchase->voided_at) {
+                throw new BusinessRuleException('Pembelian ini sudah dibatalkan.');
+            }
+
+            if (! $purchase->isCredit()) {
+                throw new BusinessRuleException('Pembelian ini dibayar saat membeli, tidak ada hutang.');
+            }
+
+            if ($amount < 1) {
+                throw new BusinessRuleException('Jumlah pembayaran harus lebih dari nol.');
+            }
+
+            if ($amount > $purchase->remaining()) {
+                throw new BusinessRuleException('Pembayaran melebihi sisa hutang ('.Format::rupiah($purchase->remaining()).').');
+            }
+
+            $payment = $purchase->payments()->create(['paid_at' => $date, 'amount' => $amount, 'method' => $method, 'note' => $note]);
+            $this->syncPaid($purchase);
+
+            return $payment;
+        });
+    }
+
+    /** Batalkan satu pembayaran hutang, sisa hutangnya kembali. */
+    public function voidPayment(PurchasePayment $payment, string $reason): void
+    {
+        DB::transaction(function () use ($payment, $reason) {
+            $payment = PurchasePayment::lockForUpdate()->findOrFail($payment->id);
+
+            if ($payment->voided_at) {
+                throw new BusinessRuleException('Pembayaran ini sudah dibatalkan.');
+            }
+
+            $payment->update(['voided_at' => now(), 'void_reason' => $reason]);
+            $this->syncPaid(Purchase::lockForUpdate()->findOrFail($payment->purchase_id));
         });
     }
 
@@ -124,6 +184,10 @@ class PurchaseService
                 throw new BusinessRuleException('Pembelian ini sudah dibatalkan.');
             }
 
+            if ($this->activePaid($purchase) > 0 && $purchase->isCredit()) {
+                throw new BusinessRuleException('Pembelian ini sudah punya pembayaran cicilan. Batalkan pembayarannya dulu.');
+            }
+
             $batches = $purchase->batches()->lockForUpdate()->get();
 
             foreach ($batches as $batch) {
@@ -140,6 +204,39 @@ class PurchaseService
 
             $purchase->update(['voided_at' => now(), 'void_reason' => $reason]);
         });
+    }
+
+    /** Cara bayar dan jatuh tempo: hanya kredit yang punya jatuh tempo. */
+    private function terms(array $header): array
+    {
+        $header['payment_method'] = $header['payment_method'] ?? 'cash';
+
+        if (! in_array($header['payment_method'], ['cash', 'transfer', 'credit'], true)) {
+            throw new BusinessRuleException('Cara pembayaran tidak dikenal.');
+        }
+
+        $header['due_at'] = $header['payment_method'] === 'credit'
+            ? ($header['due_at'] ?? Carbon::parse($header['purchased_at'])->addDays(config('telur.default_due_days'))->toDateString())
+            : null;
+
+        return $header;
+    }
+
+    private function activePaid(Purchase $purchase): int
+    {
+        return (int) $purchase->payments()->whereNull('voided_at')->sum('amount');
+    }
+
+    /** Tunai/transfer langsung lunas. Kredit: jumlah cicilan aktif, tidak boleh melebihi total. */
+    private function syncPaid(Purchase $purchase): void
+    {
+        $paid = $purchase->isCredit() ? $this->activePaid($purchase) : $purchase->total;
+
+        if ($paid > $purchase->total) {
+            throw new BusinessRuleException('Total pembelian tidak boleh lebih kecil dari yang sudah dibayar ('.Format::rupiah($paid).').');
+        }
+
+        $purchase->update(['paid_amount' => $paid]);
     }
 
     private function createBatch(array $line, string $date, ?int $purchaseId): Batch

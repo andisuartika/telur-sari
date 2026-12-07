@@ -3,6 +3,8 @@
     $locked ??= false;
     $initialLines ??= [[]];
     $editing = (bool) $purchase;
+    $method = old('payment_method', $purchase?->payment_method ?? 'cash');
+    $dueAt = old('due_at', $purchase?->due_at?->toDateString());
     $input = 'form-input mt-2 w-full py-2 px-3 bg-white rounded-lg outline-none border border-gray-200 focus:border-primary focus:ring-0';
 @endphp
 <div data-modal-size="xl">
@@ -16,7 +18,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ $editing ? route('purchases.update', $purchase->id) : route('purchases.store') }}" data-ajax-form @unless ($locked) data-lines-root @endunless class="p-6 space-y-6">
+    <form method="POST" action="{{ $editing ? route('purchases.update', $purchase->id) : route('purchases.store') }}" data-ajax-form data-purchase-form data-default-days="{{ config('telur.default_due_days') }}" @unless ($locked) data-lines-root @endunless class="p-6 space-y-6">
         @csrf
         <p data-form-error class="rounded-md bg-red-50 text-red-700 px-4 py-3 text-sm empty:hidden"></p>
 
@@ -26,7 +28,7 @@
                 <select id="supplier_id" name="supplier_id" data-combobox class="{{ $input }}">
                     <option value="">Pilih supplier...</option>
                     @foreach ($suppliers as $s)
-                        <option value="{{ $s->id }}" @selected((string) old('supplier_id', $editing ? $purchase->supplier_id : request('supplier_id')) === (string) $s->id)>{{ $s->name }}</option>
+                        <option value="{{ $s->id }}" @selected((string) old('supplier_id', $editing ? $purchase->supplier_id : request('supplier_id')) === (string) $s->id) data-term-days="{{ $s->payment_term_days }}">{{ $s->name }}</option>
                     @endforeach
                 </select>
                 <p data-error-for="supplier_id" class="mt-2 text-sm text-rose-600 empty:hidden">{{ $errors->first('supplier_id') }}</p>
@@ -45,6 +47,25 @@
                 <label for="note" class="font-semibold">Catatan <span class="text-slate-400 font-normal">(opsional)</span></label>
                 <input id="note" type="text" name="note" value="{{ old('note', $purchase?->note) }}" class="{{ $input }}">
                 <p data-error-for="note" class="mt-2 text-sm text-rose-600 empty:hidden">{{ $errors->first('note') }}</p>
+            </div>
+        </div>
+
+        <div class="rounded-xl bg-gray-50/70 border border-gray-100 p-5 grid md:grid-cols-2 gap-5">
+            <div>
+                <label for="payment_method" class="font-semibold">Pembayaran</label>
+                <select id="payment_method" name="payment_method" data-combobox data-payment-method class="{{ $input }}">
+                    @foreach (\App\Enums\PurchaseMethod::cases() as $m)
+                        <option value="{{ $m->value }}" @selected($method === $m->value)>{{ $m->label() }}</option>
+                    @endforeach
+                </select>
+                <p data-error-for="payment_method" class="mt-2 text-sm text-rose-600 empty:hidden">{{ $errors->first('payment_method') }}</p>
+                <p class="mt-2 text-xs text-slate-400 m-0">Tunai dan transfer langsung lunas. Kredit dicatat sebagai hutang ke supplier dan dibayar belakangan.</p>
+            </div>
+            <div data-due-field @class(['hidden' => $method !== 'credit'])>
+                <label for="due_at" class="font-semibold">Jatuh tempo hutang</label>
+                <input id="due_at" type="date" name="due_at" data-due-at value="{{ $dueAt }}" class="{{ $input }}">
+                <p data-error-for="due_at" class="mt-2 text-sm text-rose-600 empty:hidden">{{ $errors->first('due_at') }}</p>
+                <p class="mt-2 text-xs text-slate-400 m-0">Terisi otomatis dari tempo bayar supplier, bisa diubah.</p>
             </div>
         </div>
 

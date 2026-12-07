@@ -16,9 +16,21 @@
         default => ['Sebagian terpakai', 'bg-amber-50 text-amber-600', 'ri-error-warning-line'],
     };
 
+    $credit = $purchase->isCredit();
+    $payStatus = $purchase->paymentStatus();
+    $hasPayments = $purchase->payments->whereNull('voided_at')->isNotEmpty();
+    $paidPct = $purchase->total > 0 ? min(100, round($purchase->paid_amount / $purchase->total * 100)) : 0;
+
+    [$payTitle, $payHint, $payIcon, $payTone] = match ($payStatus) {
+        'voided' => ['Dibatalkan', 'Tidak ada hutang', 'ri-close-circle-line', 'bg-rose-50 text-rose-600'],
+        'paid' => ['Lunas', $credit ? 'Hutang sudah dilunasi' : 'Dibayar '.mb_strtolower($purchase->method()->short()).' saat membeli', 'ri-checkbox-circle-line', 'bg-emerald-50 text-emerald-600'],
+        'overdue' => ['Lewat tempo', 'Sisa '.Format::rupiah($purchase->remaining()).', jatuh tempo '.$purchase->due_at->format('d/m/Y'), 'ri-alarm-warning-line', 'bg-rose-50 text-rose-600'],
+        default => ['Belum lunas', 'Sisa '.Format::rupiah($purchase->remaining()).', jatuh tempo '.$purchase->due_at?->format('d/m/Y'), 'ri-time-line', 'bg-amber-50 text-amber-600'],
+    };
+
     $stats = [
-        ['Total pembelian', Format::rupiah($purchase->total), 'Lunas, tanpa hutang supplier', 'ri-money-dollar-circle-line', 'bg-indigo-50 text-primary', $voided ? 'line-through text-slate-400' : ''],
-        ['Supplier', $supplier->name, $supplier->contact_name ?: 'Kontak belum diisi', 'ri-store-2-line', 'bg-sky-50 text-sky-600', ''],
+        ['Total pembelian', Format::rupiah($purchase->total), $purchase->method()->label(), 'ri-money-dollar-circle-line', 'bg-indigo-50 text-primary', $voided ? 'line-through text-slate-400' : ''],
+        ['Pembayaran', $payTitle, $payHint, $payIcon, $payTone, $payStatus === 'overdue' ? 'text-rose-600' : ''],
         ['Barang', $purchase->batches->count().' jenis', $purchase->batches->map(fn ($b) => $b->product->name)->implode(', '), 'ri-stack-line', 'bg-amber-50 text-amber-600', ''],
         ['Kondisi stok', $stateLabel, $voided ? 'Stok sudah dikosongkan' : ($untouched ? 'Belum ada yang terjual' : 'Sebagian sudah terjual atau disesuaikan'), $stateIcon, $stateTone, ''],
     ];
@@ -80,8 +92,9 @@
 </div>
 
 <div class="grid xl:grid-cols-3 gap-6 items-start">
+    <div class="xl:col-span-2 space-y-6">
     {{-- Barang --}}
-    <div class="{{ $card }} xl:col-span-2 overflow-hidden">
+    <div class="{{ $card }} overflow-hidden">
         <div class="flex items-center justify-between gap-3 px-6 py-4 border-b border-gray-100">
             <h6 class="font-bold text-lg m-0">Barang dibeli</h6>
             <span class="text-sm text-slate-400">{{ $purchase->batches->count() }} baris, tiap baris menjadi satu batch stok</span>
@@ -149,6 +162,79 @@
                 </tfoot>
             </table>
         </div>
+    </div>
+
+    {{-- Pembayaran --}}
+    <div class="{{ $card }} overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-gray-100">
+            <div class="flex items-center gap-3">
+                <h6 class="font-bold text-lg m-0">Pembayaran</h6>
+                <span class="text-xs font-semibold rounded-full px-3 py-1 bg-gray-100 text-slate-600">{{ $purchase->method()->short() }}</span>
+            </div>
+            @if ($credit && ! $voided && $purchase->remaining() > 0)
+                @can('purchases.pay')
+                    <a href="{{ route('purchases.pay.form', $purchase->id) }}" data-modal-url="{{ route('purchases.pay.form', $purchase->id) }}" class="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold bg-primary hover:bg-primary-700 text-white"><i class="ri-hand-coin-line text-lg"></i>Bayar hutang</a>
+                @endcan
+            @endif
+        </div>
+
+        @if (! $credit)
+            <div class="px-6 py-5 text-sm text-slate-600 flex items-center gap-3">
+                <span class="size-10 rounded-xl bg-emerald-50 text-emerald-600 inline-flex items-center justify-center text-xl shrink-0"><i class="ri-checkbox-circle-line"></i></span>
+                Dibayar {{ mb_strtolower($purchase->method()->short()) }} sebesar <strong class="mx-1">{{ Format::rupiah($purchase->total) }}</strong> pada {{ $purchase->purchased_at->format('d/m/Y') }}.
+            </div>
+        @else
+            <div class="px-6 py-5">
+                <div class="grid sm:grid-cols-4 gap-4 text-sm mb-4">
+                    <div><p class="text-slate-400 m-0">Total</p><p class="font-bold m-0">{{ Format::rupiah($purchase->total) }}</p></div>
+                    <div><p class="text-slate-400 m-0">Sudah dibayar</p><p class="font-bold text-emerald-600 m-0">{{ Format::rupiah($purchase->paid_amount) }}</p></div>
+                    <div><p class="text-slate-400 m-0">Sisa hutang</p><p class="font-bold m-0 {{ $purchase->remaining() > 0 ? 'text-rose-600' : '' }}">{{ Format::rupiah($purchase->remaining()) }}</p></div>
+                    <div><p class="text-slate-400 m-0">Jatuh tempo</p><p class="font-bold m-0 {{ $payStatus === 'overdue' ? 'text-rose-600' : '' }}">{{ $purchase->due_at?->format('d/m/Y') ?? '-' }}</p></div>
+                </div>
+                <div class="h-2 rounded-full bg-gray-100 overflow-hidden" role="progressbar" aria-valuenow="{{ $paidPct }}" aria-valuemin="0" aria-valuemax="100">
+                    <div class="h-full rounded-full {{ $payStatus === 'paid' ? 'bg-emerald-500' : 'bg-primary' }}" style="width: {{ $paidPct }}%"></div>
+                </div>
+            </div>
+
+            @if ($purchase->payments->isEmpty())
+                <p class="px-6 pb-6 m-0 text-sm text-slate-400">Belum ada pembayaran.</p>
+            @else
+                <div class="overflow-x-auto border-t border-gray-100">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-gray-50 text-slate-500 text-xs uppercase tracking-wide">
+                                <th class="text-start font-semibold py-3 ps-6 pe-4">Tanggal</th>
+                                <th class="text-start font-semibold py-3 px-4">Cara</th>
+                                <th class="text-end font-semibold py-3 px-4">Jumlah</th>
+                                <th class="text-start font-semibold py-3 px-4">Catatan</th>
+                                <th class="text-end font-semibold py-3 pe-6 ps-4">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($purchase->payments as $pay)
+                                <tr class="border-t border-gray-100 {{ $pay->voided_at ? 'text-slate-400' : '' }}">
+                                    <td class="py-3 ps-6 pe-4 whitespace-nowrap">{{ $pay->paid_at->format('d/m/Y') }}</td>
+                                    <td class="py-3 px-4">{{ $pay->method === 'transfer' ? 'Transfer' : 'Tunai' }}</td>
+                                    <td class="py-3 px-4 text-end font-semibold whitespace-nowrap {{ $pay->voided_at ? 'line-through' : '' }}">{{ Format::rupiah($pay->amount) }}</td>
+                                    <td class="py-3 px-4">{{ $pay->voided_at ? 'Dibatalkan: '.$pay->void_reason : ($pay->note ?: '-') }}</td>
+                                    <td class="py-3 pe-6 ps-4 text-end">
+                                        @if (! $pay->voided_at)
+                                            @can('purchases.pay')
+                                                <form method="POST" action="{{ route('purchases.pay.void', [$purchase->id, $pay->id]) }}" data-confirm="Batalkan pembayaran ini? Sisa hutang akan dihitung ulang." data-confirm-label="Batalkan pembayaran" class="inline">
+                                                    @csrf
+                                                    <button type="submit" class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100"><i class="ri-close-circle-line"></i>Batalkan</button>
+                                                </form>
+                                            @endcan
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        @endif
+    </div>
     </div>
 
     {{-- Samping: informasi dan pembatalan --}}

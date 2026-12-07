@@ -30,6 +30,8 @@ class UpdatePurchaseRequest extends StorePurchaseRequest
             'purchased_at' => ['required', 'date', 'before_or_equal:today'],
             'invoice_no' => ['nullable', 'string', 'max:50'],
             'note' => ['nullable', 'string', 'max:500'],
+            'payment_method' => ['required', Rule::in(['cash', 'transfer', 'credit'])],
+            'due_at' => ['nullable', 'required_if:payment_method,credit', 'date', 'after_or_equal:purchased_at'],
         ];
 
         if ($this->linesEditable()) {

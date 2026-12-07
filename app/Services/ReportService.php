@@ -6,6 +6,7 @@ use App\Enums\SaleStatus;
 use App\Models\Expense;
 use App\Models\Payment;
 use App\Models\Purchase;
+use App\Models\PurchasePayment;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\StockAdjustment;
@@ -30,6 +31,9 @@ class ReportService
         $losses = -(int) $between(StockAdjustment::query(), 'adjusted_at')->sum('cost');
         $expenses = (int) $between(Expense::query(), 'spent_at')->sum('amount');
         $purchases = (int) $between(Purchase::whereNull('voided_at'), 'purchased_at')->sum('total');
+        // Uang keluar untuk pembelian: yang dibayar saat beli (tunai/transfer) ditambah cicilan hutang yang dibayar di periode ini.
+        $purchasesPaid = (int) $between(Purchase::whereNull('voided_at')->where('payment_method', '!=', 'credit'), 'purchased_at')->sum('total')
+            + (int) $between(PurchasePayment::whereNull('voided_at'), 'paid_at')->sum('amount');
         $cashIn = (int) $between(Payment::whereNull('voided_at'), 'paid_at')->sum('amount');
 
         return [
@@ -41,7 +45,8 @@ class ReportService
             'net_profit' => $revenue - $cogs - $losses - $expenses,
             'purchases' => $purchases,
             'cash_in' => $cashIn,
-            'cash_flow' => $cashIn - $purchases - $expenses,
+            'purchases_paid' => $purchasesPaid,
+            'cash_flow' => $cashIn - $purchasesPaid - $expenses,
         ];
     }
 }

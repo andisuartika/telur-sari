@@ -61,8 +61,44 @@
         recalc(root);
     }
 
+    // Cara bayar: jatuh tempo hanya untuk kredit, terisi otomatis dari tempo supplier.
+    function initPayment(form) {
+        form.dataset.payReady = '1';
+        const method = form.querySelector('[data-payment-method]');
+        const field = form.querySelector('[data-due-field]');
+        const due = form.querySelector('[data-due-at]');
+        const date = form.querySelector('#purchased_at');
+        const supplier = form.querySelector('#supplier_id');
+        let manual = !!due.value;
+
+        const suggest = () => {
+            const term = parseInt(supplier?.selectedOptions[0]?.dataset.termDays, 10);
+            const days = Number.isFinite(term) && term > 0 ? term : parseInt(form.dataset.defaultDays, 10) || 7;
+            const base = date.value ? new Date(date.value + 'T00:00:00Z') : new Date();
+            base.setUTCDate(base.getUTCDate() + days);
+            return base.toISOString().slice(0, 10);
+        };
+        const sync = () => {
+            const credit = method.value === 'credit';
+            field.classList.toggle('hidden', !credit);
+            if (credit && !manual) due.value = suggest();
+        };
+
+        due.addEventListener('input', () => (manual = true));
+        [method, date, supplier].forEach((el) => el?.addEventListener('change', sync));
+        sync();
+    }
+
+    document.addEventListener('click', (e) => {
+        const fill = e.target.closest('[data-fill]');
+        if (!fill) return;
+        const target = document.querySelector(fill.dataset.fillTarget);
+        target.value = window.formatThousands ? window.formatThousands(fill.dataset.fill) : fill.dataset.fill;
+    });
+
     window.initPurchaseLines = (scope = document) => {
         scope.querySelectorAll('[data-lines-root]:not([data-lines-ready])').forEach(init);
+        scope.querySelectorAll('[data-purchase-form]:not([data-pay-ready])').forEach(initPayment);
     };
 
     window.initPurchaseLines();

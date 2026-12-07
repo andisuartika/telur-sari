@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Master;
 use App\Http\Requests\Master\SupplierRequest;
 use App\Models\Supplier;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class SupplierController extends MasterController
@@ -44,6 +45,8 @@ class SupplierController extends MasterController
             'count' => (clone $active)->count(),
             'total' => (int) (clone $active)->sum('total'),
             'last' => (clone $active)->max('purchased_at'),
+            'debt' => (int) (clone $active)->where('payment_method', 'credit')->sum(DB::raw('total - paid_amount')),
+            'overdue' => (clone $active)->where('payment_method', 'credit')->whereColumn('paid_amount', '<', 'total')->whereDate('due_at', '<', today()->toDateString())->count(),
         ];
 
         $purchases = $supplier->purchases()->with('batches.product')

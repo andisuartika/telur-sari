@@ -30,6 +30,8 @@ class StorePurchaseRequest extends FormRequest
             'purchased_at' => ['required', 'date', 'before_or_equal:today'],
             'invoice_no' => ['nullable', 'string', 'max:50'],
             'note' => ['nullable', 'string', 'max:500'],
+            'payment_method' => ['required', Rule::in(['cash', 'transfer', 'credit'])],
+            'due_at' => ['nullable', 'required_if:payment_method,credit', 'date', 'after_or_equal:purchased_at'],
             'lines' => ['required', 'array', 'min:1', 'max:50'],
             ...LineRules::for('lines.*.'),
         ];
@@ -37,7 +39,7 @@ class StorePurchaseRequest extends FormRequest
 
     public function attributes(): array
     {
-        return ['supplier_id' => 'supplier', 'purchased_at' => 'tanggal', 'invoice_no' => 'nomor nota', 'note' => 'catatan', 'lines' => 'barang', ...LineRules::attributes('lines.*.')];
+        return ['supplier_id' => 'supplier', 'purchased_at' => 'tanggal', 'invoice_no' => 'nomor nota', 'note' => 'catatan', 'payment_method' => 'cara pembayaran', 'due_at' => 'jatuh tempo', 'lines' => 'barang', ...LineRules::attributes('lines.*.')];
     }
 
     public function messages(): array
