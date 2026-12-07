@@ -9,9 +9,8 @@
         <div class="flex justify-center items-center min-h-screen px-4">
             <div class="w-full max-w-md bg-white shadow-sm rounded-md p-8 relative z-1">
                 <div class="text-center mb-6">
-                    <img src="{{ asset('favicon.svg') }}" class="mx-auto" width="64" height="64" alt="Telur Sari">
-                    <h5 class="mt-4 text-2xl font-extrabold">Telur Sari</h5>
-                    <p class="text-slate-400">Masuk untuk mengelola usaha</p>
+                    <img src="{{ asset('images/logo.png') }}" class="mx-auto" style="height: 150px; width: auto;" alt="Telur Sari">
+                    <p class="mt-4 text-slate-400">Masuk untuk mengelola usaha</p>
                 </div>
 
                 <form method="POST" action="{{ route('login.store') }}" class="text-start">

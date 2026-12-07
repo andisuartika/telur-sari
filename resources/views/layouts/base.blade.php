@@ -5,11 +5,13 @@
         <title>@yield('title', 'Telur Sari') - Telur Sari</title>
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
         <meta name="csrf-token" content="{{ csrf_token() }}">
-        <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+        <link rel="icon" type="image/png" sizes="64x64" href="{{ asset('images/favicon-64.png') }}">
+        <link rel="shortcut icon" href="{{ asset('favicon.ico') }}">
+        <link rel="apple-touch-icon" href="{{ asset('images/apple-touch-icon.png') }}">
 
         <link href="{{ asset('assets/libs/simplebar/simplebar.min.css') }}" rel="stylesheet">
         <link href="{{ asset('assets/libs/remixicon/fonts/remixicon.css') }}" rel="stylesheet">
-        <link rel="stylesheet" href="{{ asset('assets/css/tailwind.css') }}">
+        <link rel="stylesheet" href="{{ asset('assets/css/tailwind.css') }}?v={{ filemtime(public_path('assets/css/tailwind.css')) }}">
         @vite('resources/css/app.css')
         @stack('styles')
     </head>
@@ -18,8 +20,8 @@
         @yield('body')
 
         <script src="{{ asset('assets/libs/simplebar/simplebar.min.js') }}"></script>
-        <script src="{{ asset('assets/js/plugins.init.js') }}"></script>
-        <script src="{{ asset('assets/js/app.js') }}"></script>
+        <script src="{{ asset('assets/js/plugins.init.js') }}?v={{ filemtime(public_path('assets/js/plugins.init.js')) }}"></script>
+        <script src="{{ asset('assets/js/app.js') }}?v={{ filemtime(public_path('assets/js/app.js')) }}"></script>
         @stack('scripts')
     </body>
 </html>
