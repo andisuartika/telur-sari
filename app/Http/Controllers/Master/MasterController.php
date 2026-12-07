@@ -10,6 +10,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\HtmlString;
 use Illuminate\View\View;
 
 /** CRUD data master. Subclass hanya mendeskripsikan model, kolom, dan form. */
@@ -50,13 +51,43 @@ abstract class MasterController extends Controller
         $perPage = in_array((int) $request->query('per_page'), [10, 25, 50, 100], true) ? (int) $request->query('per_page') : 10;
 
         $rows = $this->decorate($this->model()::query())
-            ->when($search !== '', fn (Builder $q) => $q->where('name', 'like', "%{$search}%"))
+            ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $w) => collect($this->searchColumns())->each(fn ($col) => $w->orWhere($col, 'like', "%{$search}%"))))
             ->orderBy($sort, $dir)
             ->when($sort !== 'name', fn (Builder $q) => $q->orderBy('name'))
             ->paginate($perPage)
             ->withQueryString();
 
         return view('master.index', $this->viewData() + compact('rows', 'search', 'sort', 'dir', 'perPage'));
+    }
+
+    /** Sel "Kontak": nama PIC (atau telepon) dan nomor WhatsApp sebagai tautan chat. */
+    protected function contactCell(Model $m): HtmlString
+    {
+        $wa = $m->whatsappUrl()
+            ? ' <a href="'.e($m->whatsappUrl()).'" target="_blank" rel="noopener" class="text-emerald-600 hover:underline"><i class="ri-whatsapp-line"></i>'.e($m->whatsapp).'</a>'
+            : '';
+        $text = e($m->contact_name ?: ($m->phone ?: ($wa ? '' : '-')));
+
+        return new HtmlString(trim($text.$wa));
+    }
+
+    /** Sel "Lokasi": tautan ke peta bila titiknya ada, kalau tidak alamat teks. */
+    protected function locationCell(Model $m): HtmlString|string
+    {
+        return $m->mapUrl()
+            ? new HtmlString('<a href="'.e($m->mapUrl()).'" target="_blank" rel="noopener" class="text-primary hover:underline"><i class="ri-map-pin-line"></i>Lihat peta</a>')
+            : ($m->address ?: '-');
+    }
+
+    /** Kolom yang dicari oleh kotak pencarian. @return list<string> */
+    protected function searchColumns(): array
+    {
+        return ['name'];
+    }
+
+    protected function modalSize(): string
+    {
+        return 'md';
     }
 
     /** Nilai awal form tambah. */
@@ -162,6 +193,7 @@ abstract class MasterController extends Controller
             'routeBase' => $this->routeBase(),
             'fields' => $this->fields(),
             'columns' => $this->columns(),
+            'modalSize' => $this->modalSize(),
         ];
     }
 }

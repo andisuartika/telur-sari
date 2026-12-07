@@ -107,3 +107,13 @@
     @endif
 </div>
 @endsection
+
+@if (collect($fields)->contains(fn ($f) => $f[2] === 'map'))
+    @push('styles')
+        <link rel="stylesheet" href="{{ asset('assets/libs/leaflet/leaflet.css') }}">
+    @endpush
+    @push('scripts')
+        <script src="{{ asset('assets/libs/leaflet/leaflet.js') }}"></script>
+        <script src="{{ asset('assets/js/map-picker.js') }}?v={{ filemtime(public_path('assets/js/map-picker.js')) }}"></script>
+    @endpush
+@endif

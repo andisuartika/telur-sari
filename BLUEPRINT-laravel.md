@@ -58,7 +58,8 @@ tests/Feature/TelurSariTest.php
 | units | name (unik), is_active. Master satuan, bawaan hanya butir dan kerat; produk memilih satuan dasar dan kemasan dari sini (nama disimpan sebagai teks, ganti nama ikut memperbarui produk) |
 | roles | name, description, is_owner, permissions (JSON daftar izin) |
 | users | + role_id, is_active |
-| suppliers, customers | name, phone, address |
+| customers | name, phone, address, latitude, longitude (titik peta), contact_name (PIC), whatsapp, customer_type (jenis, dari config `telur.customer_types`), payment_term_days (kosong = ikut default), credit_limit (batas piutang Rp, kosong = tanpa batas), is_active, notes |
+| suppliers | name, phone, address, latitude, longitude (titik peta), contact_name (PIC), whatsapp, payment_term_days (kosong = tunai), bank_name, bank_account_no, bank_account_name, is_active, notes |
 | purchases | supplier_id, purchased_at, invoice_no, total, voided_at, void_reason |
 | batches | purchase_id (kosong = saldo awal), product_id, received_at, units_per_pack, qty_in, qty_remaining, price_per_pack, total_cost, cost_remaining, suggested_price_per_pack |
 | stock_adjustments | batch_id, adjusted_at, qty (negatif = berkurang), cost, reason, note |
@@ -92,6 +93,11 @@ tests/Feature/TelurSariTest.php
 - Akun nonaktif tidak bisa masuk dan sesi lamanya langsung ditolak.
 - Menu sidebar dan halaman awal dihitung dari izin (`app/Support/Menu.php`). Menu baru ditambahkan di file itu.
 
+## 6b. Konvensi UI form
+
+- Tabel data: cari, urut naik/turun, kotak centang + aksi massal, halaman. Form tambah/ubah di modal.
+- Select: semua select berupa dropdown berpencarian, berapa pun jumlah opsinya (`partials/select.blade.php`, `combobox.js`), dan bisa menambah opsi baru. Select baru wajib lewat partial ini (atau diberi `data-combobox`). Opsi baru dibuat di server (`create` = alamat POST, mis. satuan, peran) atau hanya berupa teks (`create` = `local`, mis. jenis pelanggan).
+
 ## 7. Pemakaian service
 
 | Pemanggilan | Fungsi |
@@ -114,7 +120,7 @@ Selesai: (1) template, layout, login; (2) dashboard; (3) master produk, supplier
 
 Berikutnya:
 
-4. Pembelian dan saldo awal.
+4. Pembelian dan saldo awal. Sekaligus halaman detail supplier (dari daftar supplier): profil, titik di peta, dan riwayat pembelian dengan supplier itu (tanggal, no. nota, total, status batal), memakai data `purchases`. Pelanggan sama: halaman detail dengan riwayat penjualan dan pembayaran (tahap 5). `credit_limit` dan `payment_term_days` pelanggan baru dipakai (peringatan batas piutang, jatuh tempo bawaan) saat form penjualan dibuat.
 5. Penjualan (form cepat, pilih batch, peringatan bila harga di bawah modal) dan pembayaran.
 6. Krat dan penyesuaian stok.
 7. Pengeluaran, laporan harian/bulanan, export Excel/PDF.
@@ -130,5 +136,5 @@ Lihat `README.md`.
 
 ## 10. Status tes
 
-58 tes lulus (`php artisan test`): alur utama (`TelurSariTest`), login, dashboard, master, produk non-telur, RBAC, dan master satuan.
+93 tes lulus (`php artisan test`): alur utama (`TelurSariTest`), login, dashboard, master, produk non-telur, RBAC, master satuan, tabel data, supplier, pelanggan, dan dropdown pilihan.
 Setelah menarik perubahan, jalankan `php artisan migrate` untuk upgrade database lama (data tetap, akun lama otomatis jadi Owner).

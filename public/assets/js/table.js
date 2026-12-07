@@ -16,6 +16,8 @@
         panel.classList.add(sizes[size] || sizes.md);
         modal.classList.remove('hidden');
         document.body.classList.add('overflow-hidden');
+        window.initMapPickers?.(body);
+        window.initComboboxes?.(body);
         body.querySelector('input:not([type=hidden]):not([type=checkbox]), select, textarea')?.focus();
     }
 

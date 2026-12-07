@@ -35,10 +35,23 @@ class SupplierController extends MasterController
 
     protected function fields(): array
     {
+        // [kolom, label, tipe, opsi, lebar]. Lebar 'half' = separuh baris di layar lebar.
         return [
             ['name', 'Nama supplier', 'text'],
-            ['phone', 'Telepon', 'text'],
+            ['contact_name', 'Nama kontak (PIC)', 'text', [], 'half'],
+            ['whatsapp', 'Nomor WhatsApp', 'text', [], 'half'],
+            ['phone', 'Telepon', 'text', [], 'half'],
+            ['payment_term_days', 'Tempo bayar (hari)', 'number', [], 'half', 'Kosong = tunai'],
+            ['_lokasi', 'Lokasi', 'section'],
             ['address', 'Alamat', 'textarea'],
+            ['latitude', 'Titik lokasi di peta', 'map'],
+            ['_bank', 'Rekening pembayaran', 'section'],
+            ['bank_name', 'Bank', 'text', [], 'half'],
+            ['bank_account_no', 'Nomor rekening', 'text', [], 'half'],
+            ['bank_account_name', 'Atas nama', 'text'],
+            ['_lain', 'Lainnya', 'section'],
+            ['notes', 'Catatan (hari panen, jadwal kirim, dll.)', 'textarea'],
+            ['is_active', 'Aktif (tampil di form pembelian)', 'checkbox'],
         ];
     }
 
@@ -46,14 +59,31 @@ class SupplierController extends MasterController
     {
         return [
             ['Nama', fn (Supplier $s) => $s->name, 'name'],
-            ['Telepon', fn (Supplier $s) => $s->phone ?: '-', 'phone'],
-            ['Alamat', fn (Supplier $s) => $s->address ?: '-'],
+            ['Kontak', fn (Supplier $s) => $this->contactCell($s), 'contact_name'],
+            ['Lokasi', fn (Supplier $s) => $this->locationCell($s)],
+            ['Tempo', fn (Supplier $s) => $s->payment_term_days === null ? 'Tunai' : $s->payment_term_days.' hari', 'payment_term_days'],
             ['Pembelian', fn (Supplier $s) => (string) $s->purchases_count, 'purchases_count'],
+            ['Status', fn (Supplier $s) => $s->is_active ? 'Aktif' : 'Nonaktif', 'is_active'],
         ];
     }
 
     protected function decorate(Builder $query): Builder
     {
         return $query->withCount('purchases');
+    }
+
+    protected function searchColumns(): array
+    {
+        return ['name', 'contact_name', 'phone', 'whatsapp', 'address'];
+    }
+
+    protected function modalSize(): string
+    {
+        return 'lg';
+    }
+
+    protected function defaults(): array
+    {
+        return ['is_active' => true];
     }
 }
