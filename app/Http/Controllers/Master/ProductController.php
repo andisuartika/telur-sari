@@ -38,8 +38,8 @@ class ProductController extends MasterController
     {
         return [
             ['name', 'Nama produk', 'text'],
-            ['unit', 'Satuan dasar (stok dihitung per satuan ini)', 'select', $this->unitOptions()],
-            ['pack_unit', 'Satuan kemasan (pilih sama dengan satuan dasar bila tanpa kemasan)', 'select', $this->unitOptions()],
+            ['unit', 'Satuan dasar (stok dihitung per satuan ini)', 'select', $this->unitOptions(), null, '', route('master.units.quick')],
+            ['pack_unit', 'Satuan kemasan (pilih sama dengan satuan dasar bila tanpa kemasan)', 'select', $this->unitOptions(), null, '', route('master.units.quick')],
             ['units_per_pack', 'Isi per kemasan (jumlah satuan dasar; isi 1 bila tanpa kemasan)', 'number'],
             ['is_active', 'Aktif (tampil di stok dan form transaksi)', 'checkbox'],
         ];

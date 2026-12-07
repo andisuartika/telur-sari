@@ -11,7 +11,7 @@
 
     <label class="inline-flex items-center gap-2 text-sm text-slate-500">
         Tampilkan
-        <select name="per_page" data-autosubmit-change class="form-select h-10 py-1 ps-3 pe-8 rounded-lg border border-gray-200 focus:border-primary focus:ring-0 text-slate-700">
+        <select name="per_page" data-autosubmit-change data-combobox data-cb-align="end" class="form-select h-10 py-1 ps-3 pe-8 rounded-lg border border-gray-200 focus:border-primary focus:ring-0 text-slate-700">
             @foreach ([10, 25, 50, 100] as $n)
                 <option value="{{ $n }}" @selected($perPage === $n)>{{ $n }}</option>
             @endforeach

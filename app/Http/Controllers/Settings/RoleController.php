@@ -37,6 +37,14 @@ class RoleController extends Controller
         ]);
     }
 
+    /** Tambah peran dari dropdown di form pengguna. Peran baru belum punya izin; atur di halaman Peran & Izin. */
+    public function quick(RoleRequest $request): JsonResponse
+    {
+        $role = Role::create(['name' => trim($request->input('name')), 'permissions' => []]);
+
+        return response()->json(['value' => $role->id, 'label' => $role->name]);
+    }
+
     private function form(Role $role): View
     {
         return view(request()->ajax() ? 'settings.roles._form' : 'settings.roles.form', [

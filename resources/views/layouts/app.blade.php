@@ -34,6 +34,7 @@
 
 @include('partials.modal')
 @push('scripts')
+    <script src="{{ asset('assets/js/combobox.js') }}?v={{ filemtime(public_path('assets/js/combobox.js')) }}"></script>
     <script src="{{ asset('assets/js/table.js') }}?v={{ filemtime(public_path('assets/js/table.js')) }}"></script>
 @endpush
 @endsection

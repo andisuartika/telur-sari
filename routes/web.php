@@ -22,6 +22,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/', DashboardController::class)->name('dashboard');
 
     Route::prefix('master')->name('master.')->group(function () {
+        Route::post('units/quick', [UnitController::class, 'quick'])->name('units.quick')->middleware('can:master.manage');
+
         foreach ([
             'products' => ProductController::class,
             'units' => UnitController::class,
@@ -35,6 +37,7 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::prefix('pengaturan')->name('settings.')->group(function () {
+        Route::post('roles/quick', [RoleController::class, 'quick'])->name('roles.quick')->middleware('can:roles.manage');
         Route::delete('roles', [RoleController::class, 'bulkDestroy'])->name('roles.bulk-destroy')->middleware('can:roles.manage');
         Route::resource('roles', RoleController::class)->except('show')->parameters(['roles' => 'id'])->middleware('can:roles.manage');
         Route::post('users/bulk-status', [UserController::class, 'bulkStatus'])->name('users.bulk-status')->middleware('can:users.manage');

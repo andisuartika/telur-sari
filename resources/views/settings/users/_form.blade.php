@@ -30,12 +30,15 @@
 
         <div>
             <label for="role_id" class="font-semibold">Peran</label>
-            <select id="role_id" name="role_id" class="{{ $input }}">
-                <option value="">Pilih peran...</option>
-                @foreach ($roles as $role)
-                    <option value="{{ $role->id }}" @selected((int) old('role_id', $user->role_id) === $role->id)>{{ $role->name }}{{ $role->is_owner ? ' (akses penuh)' : '' }}</option>
-                @endforeach
-            </select>
+            @include('partials.select', [
+                'id' => 'role_id',
+                'name' => 'role_id',
+                'options' => ['' => 'Pilih peran...'] + $roles->mapWithKeys(fn ($r) => [$r->id => $r->name.($r->is_owner ? ' (akses penuh)' : '')])->all(),
+                'selected' => old('role_id', $user->role_id),
+                'class' => $input,
+                'create' => auth()->user()->can('roles.manage') ? route('settings.roles.quick') : null,
+                'createLabel' => 'peran',
+            ])
             <p data-error-for="role_id" class="mt-2 text-sm text-rose-600 empty:hidden">{{ $errors->first('role_id') }}</p>
         </div>
 
