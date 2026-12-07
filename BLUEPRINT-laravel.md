@@ -80,7 +80,8 @@ tests/Feature/TelurSariTest.php
 6. Jatuh tempo default 7 hari.
 7. Transaksi tidak dihapus, tetapi dibatalkan dengan alasan:
    - nota: batalkan pembayarannya dulu, lalu stok dan krat dikembalikan;
-   - pembelian: hanya jika stoknya belum terpakai.
+   - pembelian: hanya jika stoknya belum terpakai;
+   - pembelian bisa diubah (izin `purchases.edit`): info nota selalu, barang/jumlah/harga hanya selama stoknya belum terpakai (batch diperbarui di tempat lewat `PurchaseService::update`).
 8. Saldo awal adalah stok, bukan pembelian.
 9. Laba bersih = omzet - HPP - kerugian telur rusak - pengeluaran. Arus kas = uang diterima - pembelian - pengeluaran.
 
@@ -116,17 +117,17 @@ tests/Feature/TelurSariTest.php
 
 Urutan:
 
-Selesai: (1) template, layout, login; (2) dashboard; (3) master produk, supplier, pelanggan; produk dinamis; RBAC dinamis.
+Selesai: (1) template, layout, login; (2) dashboard; (3) master produk, supplier, pelanggan; produk dinamis; RBAC dinamis; (4) pembelian, saldo awal, dan detail supplier.
 
 Berikutnya:
 
-4. Pembelian dan saldo awal. Sekaligus halaman detail supplier (dari daftar supplier): profil, titik di peta, dan riwayat pembelian dengan supplier itu (tanggal, no. nota, total, status batal), memakai data `purchases`. Pelanggan sama: halaman detail dengan riwayat penjualan dan pembayaran (tahap 5). `credit_limit` dan `payment_term_days` pelanggan baru dipakai (peringatan batas piutang, jatuh tempo bawaan) saat form penjualan dibuat.
+4. ~~Pembelian dan saldo awal~~ (selesai): `/pembelian` (daftar dengan cari, filter status/tanggal, urut; form banyak barang; detail; batalkan dengan alasan), `/saldo-awal` (stok awal, bukan pembelian), dan halaman detail supplier `/master/suppliers/{id}` (profil, peta, statistik, riwayat pembelian). Saldo awal belum bisa dikoreksi di sini; koreksi lewat penyesuaian stok (tahap 6). Pelanggan nanti sama: halaman detail dengan riwayat penjualan dan pembayaran (tahap 5). `credit_limit` dan `payment_term_days` pelanggan baru dipakai (peringatan batas piutang, jatuh tempo bawaan) saat form penjualan dibuat. `payment_term_days` supplier belum dipakai karena pembelian selalu lunas.
 5. Penjualan (form cepat, pilih batch, peringatan bila harga di bawah modal) dan pembayaran.
 6. Krat dan penyesuaian stok.
 7. Pengeluaran, laporan harian/bulanan, export Excel/PDF.
 8. Cetak nota thermal (opsional), diuji dengan HP dan printer milik owner.
 
-Controller, route, dan FormRequest sudah ada untuk login, dashboard, master, pengguna, dan peran. Belum ada untuk pembelian ke atas.
+Controller, route, dan FormRequest sudah ada untuk login, dashboard, master, pengguna, peran, pembelian, dan saldo awal. Belum ada untuk penjualan ke atas.
 
 Catatan krat: pelacakan krat (kertas/plastik) masih spesifik telur (`TrayType`). Kalau produk non-telur perlu wadah yang dipinjamkan, jadikan pengaturan per produk saat mengerjakan tahap 6.
 
@@ -136,5 +137,5 @@ Lihat `README.md`.
 
 ## 10. Status tes
 
-93 tes lulus (`php artisan test`): alur utama (`TelurSariTest`), login, dashboard, master, produk non-telur, RBAC, master satuan, tabel data, supplier, pelanggan, dan dropdown pilihan.
+115 tes lulus (`php artisan test`): alur utama (`TelurSariTest`), login, dashboard, master, produk non-telur, RBAC, master satuan, tabel data, supplier, pelanggan, dropdown pilihan, serta pembelian dan saldo awal.
 Setelah menarik perubahan, jalankan `php artisan migrate` untuk upgrade database lama (data tetap, akun lama otomatis jadi Owner).

@@ -1,0 +1,464 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Exceptions\BusinessRuleException;
+use App\Models\Batch;
+use App\Models\Product;
+use App\Models\Purchase;
+use App\Models\Supplier;
+use App\Models\User;
+use App\Services\PurchaseService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/** Tahap 4: pembelian, saldo awal, dan detail supplier. */
+class PurchaseTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Supplier $supplier;
+
+    private Product $product;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+        $this->actingAs(User::factory()->owner()->create());
+        $this->supplier = Supplier::firstWhere('name', 'Kandang Penglatan');
+        $this->product = Product::firstWhere('name', 'Telur Ayam Besar');
+    }
+
+    private function payload(array $override = []): array
+    {
+        return array_merge([
+            'supplier_id' => $this->supplier->id,
+            'purchased_at' => now()->toDateString(),
+            'invoice_no' => 'INV-001',
+            'note' => 'Panen pagi',
+            'lines' => [
+                ['product_id' => $this->product->id, 'packs' => 3, 'loose_units' => 5, 'price_per_pack' => 60000, 'suggested_price_per_pack' => 65000],
+            ],
+        ], $override);
+    }
+
+    private function buy(array $override = []): Purchase
+    {
+        $this->post('/pembelian', $this->payload($override))->assertSessionHasNoErrors();
+
+        return Purchase::latest('id')->first();
+    }
+
+    public function test_pembelian_tersimpan_dan_menjadi_batch_stok(): void
+    {
+        $res = $this->post('/pembelian', $this->payload());
+        $purchase = Purchase::firstWhere('invoice_no', 'INV-001');
+        $res->assertRedirect("/pembelian/{$purchase->id}");
+
+        $batch = $purchase->batches()->first();
+        $this->assertSame(95, $batch->qty_in);          // 3 kerat x 30 + 5 butir
+        $this->assertSame(95, $batch->qty_remaining);
+        $this->assertSame(30, $batch->units_per_pack);
+        $this->assertSame(190000, $batch->total_cost);  // 95 butir x 60.000/30
+        $this->assertSame(190000, $purchase->total);
+        $this->assertSame(65000, $batch->suggested_price_per_pack);
+    }
+
+    public function test_beberapa_barang_dalam_satu_pembelian_dan_baris_kosong_diabaikan(): void
+    {
+        $other = Product::firstWhere('name', 'Telur Ayam Kecil');
+        $this->post('/pembelian', $this->payload(['lines' => [
+            ['product_id' => $this->product->id, 'packs' => 2, 'price_per_pack' => 60000],
+            ['product_id' => '', 'packs' => '', 'loose_units' => '', 'price_per_pack' => '', 'suggested_price_per_pack' => ''],
+            ['product_id' => $other->id, 'packs' => 1, 'price_per_pack' => 50000],
+        ]]))->assertSessionHasNoErrors();
+
+        $purchase = Purchase::latest('id')->first();
+        $this->assertSame(2, $purchase->batches()->count());
+        $this->assertSame(170000, $purchase->total);
+    }
+
+    public function test_validasi_form_pembelian(): void
+    {
+        $this->post('/pembelian', $this->payload(['supplier_id' => '']))->assertSessionHasErrors('supplier_id');
+        $this->post('/pembelian', $this->payload(['purchased_at' => now()->addDays(3)->toDateString()]))->assertSessionHasErrors('purchased_at');
+        $this->post('/pembelian', $this->payload(['lines' => []]))->assertSessionHasErrors('lines');
+        $this->post('/pembelian', $this->payload(['lines' => [['product_id' => $this->product->id, 'packs' => 1]]]))->assertSessionHasErrors('lines.0.price_per_pack');
+        $this->post('/pembelian', $this->payload(['lines' => [['product_id' => 9999, 'packs' => 1, 'price_per_pack' => 100]]]))->assertSessionHasErrors('lines.0.product_id');
+        $this->post('/pembelian', $this->payload(['lines' => [['product_id' => $this->product->id, 'packs' => -1, 'price_per_pack' => 100]]]))->assertSessionHasErrors('lines.0.packs');
+
+        $this->assertSame(0, Purchase::count());
+    }
+
+    public function test_jumlah_nol_ditolak_dengan_pesan_dan_tidak_ada_yang_tersimpan(): void
+    {
+        $this->post('/pembelian', $this->payload(['lines' => [['product_id' => $this->product->id, 'packs' => 0, 'loose_units' => 0, 'price_per_pack' => 60000]]]))
+            ->assertSessionHas('error');
+
+        $this->assertSame(0, Purchase::count());
+        $this->assertSame(0, Batch::count());
+    }
+
+    public function test_supplier_dan_produk_nonaktif_tidak_bisa_dipakai(): void
+    {
+        $this->supplier->update(['is_active' => false]);
+        $this->post('/pembelian', $this->payload())->assertSessionHasErrors('supplier_id');
+        $this->get('/pembelian/baru')->assertOk()->assertDontSee('Kandang Penglatan')->assertSee('Kandang Bengkale');
+
+        $this->supplier->update(['is_active' => true]);
+        $this->product->update(['is_active' => false]);
+        $this->post('/pembelian', $this->payload())->assertSessionHasErrors('lines.0.product_id');
+    }
+
+    public function test_form_pembelian_menampilkan_isian_dan_petunjuk_harga_terakhir(): void
+    {
+        $this->buy();
+
+        $this->get('/pembelian/baru')->assertOk()
+            ->assertSee('Catat pembelian')->assertSee('data-line-template', false)
+            ->assertSee('data-last-price="60000"', false)->assertSee('data-pack-unit="kerat"', false);
+
+        $this->get('/pembelian/baru?supplier_id='.$this->supplier->id)->assertOk()
+            ->assertSee('value="'.$this->supplier->id.'" selected', false);
+    }
+
+    public function test_form_pembelian_bisa_dibuka_sebagai_modal_dan_disimpan_lewat_ajax(): void
+    {
+        $ajax = ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json'];
+
+        $this->get('/pembelian/baru?supplier_id='.$this->supplier->id, ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()
+            ->assertSee('data-ajax-form', false)->assertSee('data-modal-size="xl"', false)->assertDontSee('<html', false)
+            ->assertSee('value="'.$this->supplier->id.'" selected', false);
+
+        $res = $this->postJson('/pembelian', $this->payload(), $ajax)->assertOk();
+        $purchase = Purchase::firstWhere('invoice_no', 'INV-001');
+        $res->assertJson(['redirect' => url("/pembelian/{$purchase->id}")]);
+
+        $this->postJson('/pembelian', $this->payload(['lines' => [['product_id' => $this->product->id, 'packs' => 1]]]), $ajax)
+            ->assertStatus(422)->assertJsonValidationErrors('lines.0.price_per_pack');
+        $this->postJson('/pembelian', $this->payload(['lines' => [['product_id' => $this->product->id, 'packs' => 0, 'price_per_pack' => 1000]]]), $ajax)
+            ->assertStatus(422)->assertJsonPath('message', 'Jumlah barang harus lebih dari nol.');
+        $this->assertSame(1, Purchase::count());
+    }
+
+    private function lineOf(Purchase $p, array $over = []): array
+    {
+        $b = $p->batches()->first();
+
+        return array_merge(['batch_id' => $b->id, 'product_id' => $b->product_id, 'packs' => 3, 'loose_units' => 5, 'price_per_pack' => 60000], $over);
+    }
+
+    public function test_form_ubah_terisi_dari_pembelian(): void
+    {
+        $p = $this->buy();
+
+        $this->get("/pembelian/{$p->id}/ubah", ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()
+            ->assertSee('Ubah pembelian')->assertSee('Simpan perubahan')->assertSee('value="INV-001"', false)
+            ->assertSee('name="lines[0][batch_id]"', false)->assertSee('value="'.$p->batches()->first()->id.'"', false)
+            ->assertDontSee('dikunci');
+        $this->get("/pembelian/{$p->id}")->assertSee("/pembelian/{$p->id}/ubah", false);
+    }
+
+    public function test_ubah_barang_memperbarui_batch_stok_dan_total(): void
+    {
+        $p = $this->buy();
+        $batch = $p->batches()->first();
+        $other = Product::firstWhere('name', 'Telur Ayam Kecil');
+
+        $this->postJson("/pembelian/{$p->id}/ubah", $this->payload([
+            'invoice_no' => 'INV-REV',
+            'purchased_at' => '2026-12-02',
+            'lines' => [
+                $this->lineOf($p, ['packs' => 10, 'loose_units' => 0, 'price_per_pack' => 62000]),
+                ['product_id' => $other->id, 'packs' => 1, 'price_per_pack' => 50000],
+            ],
+        ]), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->assertJson(['redirect' => url("/pembelian/{$p->id}")]);
+
+        $p->refresh();
+        $this->assertSame('INV-REV', $p->invoice_no);
+        $this->assertSame(2, $p->batches()->count());
+        $this->assertSame(620000 + 50000, $p->total);
+
+        $batch->refresh();
+        $this->assertSame(300, $batch->qty_in);
+        $this->assertSame(300, $batch->qty_remaining);
+        $this->assertSame(620000, $batch->cost_remaining);
+        $this->assertSame('2026-12-02', $batch->received_at->toDateString());
+        $this->assertSame(1, Batch::where('purchase_id', $p->id)->where('product_id', $other->id)->count());
+    }
+
+    public function test_ubah_menghapus_baris_yang_dibuang(): void
+    {
+        $other = Product::firstWhere('name', 'Telur Ayam Kecil');
+        $p = $this->buy(['lines' => [
+            ['product_id' => $this->product->id, 'packs' => 2, 'price_per_pack' => 60000],
+            ['product_id' => $other->id, 'packs' => 1, 'price_per_pack' => 50000],
+        ]]);
+        $keep = $p->batches()->where('product_id', $this->product->id)->first();
+
+        $this->post("/pembelian/{$p->id}/ubah", $this->payload(['lines' => [
+            ['batch_id' => $keep->id, 'product_id' => $keep->product_id, 'packs' => 2, 'price_per_pack' => 60000],
+        ]]))->assertSessionHasNoErrors();
+
+        $this->assertSame(1, $p->batches()->count());
+        $this->assertSame(120000, $p->fresh()->total);
+    }
+
+    public function test_barang_terkunci_bila_stok_sudah_terpakai_tapi_info_nota_boleh_diubah(): void
+    {
+        $p = $this->buy();
+        $p->batches()->first()->update(['qty_remaining' => 80]);
+
+        $this->get("/pembelian/{$p->id}/ubah")->assertOk()->assertSee('dikunci')->assertDontSee('data-line-template', false);
+
+        // Barang yang dikirim diabaikan, info nota tersimpan.
+        $this->post("/pembelian/{$p->id}/ubah", $this->payload([
+            'invoice_no' => 'INV-BARU', 'purchased_at' => '2026-12-03',
+            'lines' => [$this->lineOf($p, ['packs' => 99])],
+        ]))->assertSessionHasNoErrors();
+
+        $p->refresh();
+        $this->assertSame('INV-BARU', $p->invoice_no);
+        $batch = $p->batches()->first();
+        $this->assertSame(95, $batch->qty_in);
+        $this->assertSame(80, $batch->qty_remaining);
+        $this->assertSame('2026-12-03', $batch->received_at->toDateString());
+    }
+
+    public function test_service_menolak_ubah_barang_saat_stok_terpakai_dan_pembelian_batal(): void
+    {
+        $p = $this->buy();
+        $service = app(PurchaseService::class);
+        $header = ['supplier_id' => $this->supplier->id, 'purchased_at' => '2026-12-01'];
+
+        $p->batches()->first()->update(['qty_remaining' => 10]);
+        try {
+            $service->update($p, $header, [$this->lineOf($p->fresh())]);
+            $this->fail('Seharusnya ditolak');
+        } catch (BusinessRuleException $e) {
+            $this->assertStringContainsString('sudah terpakai', $e->getMessage());
+        }
+        $this->assertSame(95, $p->batches()->first()->qty_in);
+
+        $p->batches()->first()->update(['qty_remaining' => 95]);
+        $service->void($p->fresh(), 'salah');
+        $this->post("/pembelian/{$p->id}/ubah", $this->payload())->assertSessionHas('error');
+        $this->get("/pembelian/{$p->id}/ubah")->assertForbidden();
+    }
+
+    public function test_ubah_tidak_bisa_mengambil_batch_pembelian_lain(): void
+    {
+        $a = $this->buy(['invoice_no' => 'A']);
+        $b = $this->buy(['invoice_no' => 'B']);
+
+        $this->post("/pembelian/{$a->id}/ubah", $this->payload(['lines' => [$this->lineOf($b, ['packs' => 50])]]))->assertSessionHas('error');
+        $this->assertSame(95, $b->batches()->first()->qty_in);
+    }
+
+    public function test_validasi_dan_izin_ubah(): void
+    {
+        $p = $this->buy();
+
+        $this->post("/pembelian/{$p->id}/ubah", $this->payload(['lines' => []]))->assertSessionHasErrors('lines');
+        $this->post("/pembelian/{$p->id}/ubah", $this->payload(['lines' => [$this->lineOf($p, ['price_per_pack' => ''])]]))->assertSessionHasErrors('lines.0.price_per_pack');
+        $this->post("/pembelian/{$p->id}/ubah", $this->payload(['lines' => [$this->lineOf($p, ['packs' => 0, 'loose_units' => 0])]]))->assertSessionHas('error');
+        $this->assertSame(95, $p->batches()->first()->qty_in);
+
+        $this->actingAs(User::factory()->withPermissions(['purchases.view', 'purchases.create'])->create());
+        $this->get("/pembelian/{$p->id}/ubah")->assertForbidden();
+        $this->post("/pembelian/{$p->id}/ubah", $this->payload())->assertForbidden();
+        $this->get("/pembelian/{$p->id}")->assertOk()->assertDontSee("/pembelian/{$p->id}/ubah", false);
+
+        $this->actingAs(User::factory()->withPermissions(['purchases.edit'])->create());
+        $this->get("/pembelian/{$p->id}/ubah")->assertOk();
+    }
+
+    public function test_supplier_nonaktif_tetap_bisa_dipertahankan_saat_ubah(): void
+    {
+        $p = $this->buy();
+        $this->supplier->update(['is_active' => false]);
+
+        $this->post("/pembelian/{$p->id}/ubah", $this->payload(['note' => 'revisi', 'lines' => [$this->lineOf($p)]]))->assertSessionHasNoErrors();
+        $this->assertSame('revisi', $p->fresh()->note);
+    }
+
+    public function test_isian_angka_memakai_pemisah_ribuan(): void
+    {
+        $this->get('/pembelian/baru')->assertOk()->assertSee('data-thousands', false)->assertSee('number-format.js', false)
+            ->assertDontSee('type="number"', false);
+        $this->get('/master/customers')->assertOk()->assertDontSee('type="number"', false);
+    }
+
+    public function test_tombol_catat_pembelian_membuka_modal(): void
+    {
+        $this->get('/pembelian')->assertOk()->assertSee('data-modal-url="'.route('purchases.create').'"', false);
+        $this->get("/master/suppliers/{$this->supplier->id}")->assertOk()
+            ->assertSee('data-modal-url="'.route('purchases.create', ['supplier_id' => $this->supplier->id]).'"', false);
+    }
+
+    public function test_daftar_pencarian_filter_urut_dan_ringkasan(): void
+    {
+        $a = $this->buy(['invoice_no' => 'AAA-1', 'purchased_at' => '2026-12-01']);
+        $b = $this->buy(['invoice_no' => 'BBB-2', 'purchased_at' => '2026-12-05', 'supplier_id' => Supplier::firstWhere('name', 'Pak Kadek')->id]);
+        app(PurchaseService::class)->void($a, 'salah input');
+
+        $this->get('/pembelian')->assertOk()->assertSee('AAA-1')->assertSee('BBB-2')->assertSee('Dibatalkan');
+        $this->get('/pembelian?q=BBB')->assertOk()->assertSee('BBB-2')->assertDontSee('AAA-1');
+        $this->get('/pembelian?q=Pak+Kadek')->assertOk()->assertSee('BBB-2')->assertDontSee('AAA-1');
+        $this->get('/pembelian?status=voided')->assertOk()->assertSee('AAA-1')->assertDontSee('BBB-2');
+        $this->get('/pembelian?status=active')->assertOk()->assertSee('BBB-2')->assertDontSee('AAA-1');
+        $this->get('/pembelian?from=2026-12-03')->assertOk()->assertSee('BBB-2')->assertDontSee('AAA-1');
+        $this->get('/pembelian?to=2026-12-03')->assertOk()->assertSee('AAA-1')->assertDontSee('BBB-2');
+        $this->get('/pembelian?sort=total&dir=desc')->assertOk();
+        $this->get('/pembelian?sort=supplier&dir=asc')->assertOk();
+        $this->get('/pembelian?sort=status&dir=desc')->assertOk();
+        $this->get('/pembelian?sort=drop;table')->assertOk();
+
+        // Ringkasan hanya menghitung yang aktif: 1 nota senilai 190.000.
+        $this->get('/pembelian')->assertSeeInOrder(['Jumlah nota', '1', 'Total belanja', 'Rp190.000']);
+    }
+
+    public function test_detail_pembelian_menampilkan_barang_dan_kondisi_stok(): void
+    {
+        $p = $this->buy();
+
+        $this->get("/pembelian/{$p->id}")->assertOk()
+            ->assertSee('INV-001')->assertSee('Telur Ayam Besar')->assertSee('3 kerat 5 butir')
+            ->assertSee('Rp190.000')->assertSee('Utuh')->assertSee('Batalkan pembelian');
+
+        $this->get('/pembelian/9999')->assertNotFound();
+    }
+
+    public function test_pembatalan_mengosongkan_stok_dan_butuh_alasan(): void
+    {
+        $p = $this->buy();
+
+        $this->post("/pembelian/{$p->id}/batal", ['reason' => ''])->assertSessionHasErrors('reason');
+        $this->assertNull($p->fresh()->voided_at);
+
+        $this->post("/pembelian/{$p->id}/batal", ['reason' => 'salah input'])->assertRedirect("/pembelian/{$p->id}");
+        $this->assertNotNull($p->fresh()->voided_at);
+        $this->assertSame(0, $p->batches()->first()->qty_remaining);
+        $this->get("/pembelian/{$p->id}")->assertSee('salah input')->assertDontSee('Batalkan pembelian');
+
+        $this->post("/pembelian/{$p->id}/batal", ['reason' => 'lagi'])->assertSessionHas('error'); // sudah batal
+    }
+
+    public function test_pembelian_yang_stoknya_terpakai_tidak_bisa_dibatalkan(): void
+    {
+        $p = $this->buy();
+        $p->batches()->first()->update(['qty_remaining' => 80]);
+
+        $this->get("/pembelian/{$p->id}")->assertOk()->assertSee('Tidak bisa dibatalkan')->assertSee('Terpakai');
+        $this->post("/pembelian/{$p->id}/batal", ['reason' => 'coba'])->assertSessionHas('error');
+        $this->assertNull($p->fresh()->voided_at);
+    }
+
+    public function test_izin_pembelian_dijaga(): void
+    {
+        $p = $this->buy();
+
+        $viewer = User::factory()->withPermissions(['purchases.view'])->create();
+        $this->actingAs($viewer);
+        $this->get('/pembelian')->assertOk()->assertDontSee('Catat pembelian');
+        $this->get("/pembelian/{$p->id}")->assertOk()->assertDontSee('Batalkan pembelian');
+        $this->get('/pembelian/baru')->assertForbidden();
+        $this->post('/pembelian', $this->payload())->assertForbidden();
+        $this->post("/pembelian/{$p->id}/batal", ['reason' => 'x y z'])->assertForbidden();
+        $this->get('/saldo-awal/baru')->assertForbidden();
+
+        $nobody = User::factory()->withPermissions(['sales.view'])->create();
+        $this->actingAs($nobody)->get('/pembelian')->assertForbidden();
+    }
+
+    public function test_saldo_awal_dicatat_sebagai_stok_bukan_pembelian(): void
+    {
+        $this->postJson('/saldo-awal', [
+            'received_at' => '2026-12-01', 'product_id' => $this->product->id, 'packs' => 10, 'loose_units' => 0, 'price_per_pack' => 55000,
+        ], ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->assertJson(['redirect' => url('/saldo-awal')]);
+
+        $batch = Batch::whereNull('purchase_id')->latest('id')->first();
+        $this->assertSame(300, $batch->qty_in);
+        $this->assertSame(550000, $batch->total_cost);
+        $this->assertSame(0, Purchase::count());
+
+        $this->get('/saldo-awal')->assertOk()->assertSee('Telur Ayam Besar')->assertSee('10 kerat')->assertSee('Rp550.000');
+        $this->get('/pembelian')->assertOk()->assertSee('Belum ada pembelian');
+    }
+
+    public function test_saldo_awal_tidak_menampilkan_batch_dari_pembelian_dan_bisa_dicari(): void
+    {
+        $this->buy();
+        app(PurchaseService::class)->openingBalance(['product_id' => Product::firstWhere('name', 'Telur Ayam Kecil')->id, 'packs' => 2, 'price_per_pack' => 50000], '2026-12-01');
+
+        $this->get('/saldo-awal')->assertOk()->assertSee('Telur Ayam Kecil')->assertDontSee('Telur Ayam Besar');
+        $this->get('/saldo-awal?q=Besar')->assertOk()->assertSee('Tidak ada hasil');
+        $this->get('/saldo-awal?sort=product&dir=asc')->assertOk();
+        $this->get('/saldo-awal?sort=qty_in&dir=desc')->assertOk();
+    }
+
+    public function test_validasi_saldo_awal(): void
+    {
+        $json = ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json'];
+
+        $this->postJson('/saldo-awal', ['received_at' => '2026-12-01', 'price_per_pack' => 1000], $json)->assertStatus(422)->assertJsonValidationErrors('product_id');
+        $this->postJson('/saldo-awal', ['received_at' => '2026-12-01', 'product_id' => $this->product->id], $json)->assertStatus(422)->assertJsonValidationErrors('price_per_pack');
+        $this->postJson('/saldo-awal', ['received_at' => now()->addWeek()->toDateString(), 'product_id' => $this->product->id, 'packs' => 1, 'price_per_pack' => 1000], $json)->assertStatus(422)->assertJsonValidationErrors('received_at');
+
+        // Jumlah nol: aturan usaha, dilaporkan sebagai pesan.
+        $this->postJson('/saldo-awal', ['received_at' => '2026-12-01', 'product_id' => $this->product->id, 'packs' => 0, 'price_per_pack' => 1000], $json)
+            ->assertStatus(422)->assertJsonPath('message', 'Jumlah barang harus lebih dari nol.');
+        $this->assertSame(0, Batch::count());
+    }
+
+    public function test_form_saldo_awal_modal_dan_halaman_penuh(): void
+    {
+        $this->get('/saldo-awal/baru', ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->assertSee('data-ajax-form', false)->assertDontSee('<html', false);
+        $this->get('/saldo-awal/baru')->assertOk()->assertSee('<html', false);
+    }
+
+    public function test_detail_supplier_menampilkan_profil_statistik_dan_riwayat(): void
+    {
+        $this->supplier->update(['contact_name' => 'Pak Wayan', 'whatsapp' => '0812-3456-7890', 'latitude' => -8.1, 'longitude' => 115.2, 'payment_term_days' => 7]);
+        $a = $this->buy(['invoice_no' => 'AAA-1']);
+        $this->buy(['invoice_no' => 'BBB-2']);
+        app(PurchaseService::class)->void($a, 'salah input');
+        $this->buy(['invoice_no' => 'CCC-3', 'supplier_id' => Supplier::firstWhere('name', 'Pak Kadek')->id]);
+
+        $this->get("/master/suppliers/{$this->supplier->id}")->assertOk()
+            ->assertSee('Kandang Penglatan')->assertSee('Pak Wayan')->assertSee('https://wa.me/6281234567890', false)
+            ->assertSee('7 hari')->assertSee('data-map-view', false)->assertSee('leaflet.js', false)
+            ->assertSee('AAA-1')->assertSee('BBB-2')->assertDontSee('CCC-3')->assertSee('Dibatalkan')
+            ->assertSeeInOrder(['Jumlah pembelian', '1', 'Total belanja', 'Rp190.000']);
+
+        $this->get('/master/suppliers/9999')->assertNotFound();
+    }
+
+    public function test_detail_supplier_tanpa_lokasi_dan_tanpa_riwayat(): void
+    {
+        $this->get("/master/suppliers/{$this->supplier->id}")->assertOk()
+            ->assertSee('Titik lokasi belum diisi')->assertSee('Belum ada pembelian dari supplier ini')->assertDontSee('data-map-view', false);
+    }
+
+    public function test_nama_supplier_di_daftar_menuju_detail_dan_detail_butuh_izin_lihat(): void
+    {
+        $this->get('/master/suppliers')->assertOk()->assertSee("/master/suppliers/{$this->supplier->id}\"", false);
+
+        $this->actingAs(User::factory()->withPermissions(['sales.view'])->create())
+            ->get("/master/suppliers/{$this->supplier->id}")->assertForbidden();
+    }
+
+    public function test_menu_pembelian_punya_daftar_dan_saldo_awal(): void
+    {
+        $this->get('/')->assertOk()->assertSee('Daftar pembelian')->assertSee('Saldo awal');
+    }
+
+    public function test_supplier_dengan_pembelian_tetap_tidak_bisa_dihapus(): void
+    {
+        $this->buy();
+
+        $this->delete("/master/suppliers/{$this->supplier->id}")->assertSessionHas('error');
+        $this->assertModelExists($this->supplier);
+    }
+}

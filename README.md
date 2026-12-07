@@ -25,7 +25,8 @@ Database memakai MySQL di Docker (`compose.yaml`; data tersimpan di volume `mysq
 - [x] Layout, login, dashboard (stok, piutang, grafik)
 - [x] Master produk (satuan dinamis), supplier, pelanggan
 - [x] Peran dan izin dinamis (RBAC), kelola pengguna
-- [ ] Layar pembelian, penjualan, pembayaran, krat, penyesuaian stok, pengeluaran, laporan
+- [x] Pembelian, saldo awal, detail supplier
+- [ ] Layar penjualan, pembayaran, krat, penyesuaian stok, pengeluaran, laporan
 - [ ] Cetak nota thermal (opsional)
 
 ## Aturan penting
