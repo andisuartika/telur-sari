@@ -36,20 +36,46 @@ class CustomerController extends MasterController
 
     protected function fields(): array
     {
+        // [kolom, label, tipe, opsi, lebar]. Lebar 'half' = separuh baris di layar lebar.
         return [
             ['name', 'Nama pelanggan', 'text'],
-            ['phone', 'Telepon', 'text'],
+            ['customer_type', 'Jenis pelanggan', 'select', $this->typeOptions(), 'half', '', 'local'],
+            ['contact_name', 'Nama kontak (PIC)', 'text', [], 'half'],
+            ['whatsapp', 'Nomor WhatsApp', 'text', [], 'half'],
+            ['phone', 'Telepon', 'text', [], 'half'],
+            ['_lokasi', 'Lokasi', 'section'],
             ['address', 'Alamat', 'textarea'],
+            ['latitude', 'Titik lokasi di peta', 'map'],
+            ['_tagihan', 'Tagihan', 'section'],
+            ['payment_term_days', 'Tempo bayar (hari)', 'number', [], 'half', 'Kosong = ikut bawaan '.config('telur.default_due_days').' hari'],
+            ['credit_limit', 'Batas piutang (Rp)', 'number', [], 'half', 'Kosong = tanpa batas'],
+            ['_lain', 'Lainnya', 'section'],
+            ['notes', 'Catatan', 'textarea'],
+            ['is_active', 'Aktif (tampil di form penjualan)', 'checkbox'],
         ];
+    }
+
+    /** Jenis bawaan (config) ditambah jenis yang pernah diketik di pelanggan lain, tanpa pilihan ganda. */
+    private function typeOptions(): array
+    {
+        $types = collect(config('telur.customer_types'))
+            ->merge(Customer::whereNotNull('customer_type')->distinct()->orderBy('customer_type')->pluck('customer_type'))
+            ->unique()
+            ->values();
+
+        return ['' => 'Pilih jenis...'] + $types->combine($types)->all();
     }
 
     protected function columns(): array
     {
         return [
             ['Nama', fn (Customer $c) => $c->name, 'name'],
-            ['Telepon', fn (Customer $c) => $c->phone ?: '-', 'phone'],
+            ['Jenis', fn (Customer $c) => $c->customer_type ?: '-', 'customer_type'],
+            ['Kontak', fn (Customer $c) => $this->contactCell($c), 'contact_name'],
+            ['Lokasi', fn (Customer $c) => $this->locationCell($c)],
             ['Nota', fn (Customer $c) => (string) $c->sales_count, 'sales_count'],
             ['Piutang', fn (Customer $c) => Format::rupiah((int) $c->open_total - (int) $c->open_paid)],
+            ['Status', fn (Customer $c) => $c->is_active ? 'Aktif' : 'Nonaktif', 'is_active'],
         ];
     }
 
@@ -58,5 +84,15 @@ class CustomerController extends MasterController
         return $query->withCount('sales')
             ->withSum(['sales as open_total' => fn ($q) => $q->open()], 'total')
             ->withSum(['sales as open_paid' => fn ($q) => $q->open()], 'paid_amount');
+    }
+
+    protected function searchColumns(): array
+    {
+        return ['name', 'contact_name', 'phone', 'whatsapp', 'address'];
+    }
+
+    protected function modalSize(): string
+    {
+        return 'lg';
     }
 }

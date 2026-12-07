@@ -3,12 +3,23 @@
 namespace App\Models;
 
 use App\Enums\TrayType;
+use App\Models\Concerns\HasContactInfo;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Customer extends Model
 {
+    use HasContactInfo;
+
     protected $guarded = [];
+
+    protected $casts = [
+        'is_active' => 'boolean',
+        'latitude' => 'float',
+        'longitude' => 'float',
+        'payment_term_days' => 'integer',
+        'credit_limit' => 'integer',
+    ];
 
     public function sales(): HasMany
     {

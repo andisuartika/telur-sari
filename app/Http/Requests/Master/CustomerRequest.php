@@ -8,4 +8,20 @@ class CustomerRequest extends PartyRequest
     {
         return 'customers';
     }
+
+    public function rules(): array
+    {
+        return parent::rules() + [
+            'customer_type' => ['nullable', 'string', 'max:30'],
+            'credit_limit' => ['nullable', 'integer', 'min:0', 'max:100000000000'],
+        ];
+    }
+
+    public function attributes(): array
+    {
+        return parent::attributes() + [
+            'customer_type' => 'jenis pelanggan',
+            'credit_limit' => 'batas piutang',
+        ];
+    }
 }
