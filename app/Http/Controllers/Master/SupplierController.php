@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Master;
 use App\Http\Requests\Master\SupplierRequest;
 use App\Models\Supplier;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\View\View;
 
 class SupplierController extends MasterController
 {
@@ -31,6 +32,25 @@ class SupplierController extends MasterController
     protected function singular(): string
     {
         return 'Supplier';
+    }
+
+    /** Detail supplier: profil, titik di peta, dan riwayat pembelian dengan supplier ini. */
+    public function show(int $id): View
+    {
+        $supplier = Supplier::findOrFail($id);
+
+        $active = $supplier->purchases()->whereNull('voided_at');
+        $stats = [
+            'count' => (clone $active)->count(),
+            'total' => (int) (clone $active)->sum('total'),
+            'last' => (clone $active)->max('purchased_at'),
+        ];
+
+        $purchases = $supplier->purchases()->with('batches.product')
+            ->orderByDesc('purchased_at')->orderByDesc('id')
+            ->paginate(10);
+
+        return view('master.suppliers.show', compact('supplier', 'stats', 'purchases'));
     }
 
     protected function fields(): array

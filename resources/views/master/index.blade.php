@@ -75,6 +75,8 @@
                                         <span class="text-xs font-semibold rounded-full px-2.5 py-1 bg-emerald-50 text-emerald-600">Aktif</span>
                                     @elseif ($text === 'Nonaktif')
                                         <span class="text-xs font-semibold rounded-full px-2.5 py-1 bg-gray-100 text-slate-500">Nonaktif</span>
+                                    @elseif ($i === 0 && Route::has($routeBase.'.show'))
+                                        <a href="{{ route($routeBase.'.show', $row->id) }}" class="hover:text-primary">{{ $text }}</a>
                                     @else
                                         {{ $text }}
                                     @endif
