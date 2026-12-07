@@ -18,7 +18,7 @@
 <nav id="sidebar" class="sidebar-wrapper sidebar-dark">
     <div class="sidebar-content">
         <div class="sidebar-brand">
-            <a href="{{ route('dashboard') }}"><img src="{{ asset('assets/images/logo-light.png') }}" height="24" alt="Telur Sari"></a>
+            <a href="{{ route('dashboard') }}">@include('partials.brand', ['tone' => 'light', 'size' => 30])</a>
         </div>
 
         <ul class="sidebar-menu border-t border-white/10" data-simplebar style="height: calc(100% - 70px);">

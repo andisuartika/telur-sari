@@ -9,9 +9,9 @@
 
         <div class="container-fluid relative px-3">
             <div class="layout-specing">
-                <div class="md:flex justify-between items-center">
+                @if (trim($__env->yieldContent('heading', $__env->yieldContent('title'))) !== '')
                     <h5 class="text-lg font-semibold">@yield('heading', View::yieldContent('title'))</h5>
-                </div>
+                @endif
 
                 @if (session('success'))
                     <div class="mt-4 rounded-md bg-green-50 text-green-700 px-4 py-3">{{ session('success') }}</div>

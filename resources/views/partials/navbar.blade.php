@@ -1,12 +1,7 @@
 <div class="top-header">
     <div class="header-bar flex justify-between">
         <div class="flex items-center space-x-1">
-            <a href="{{ route('dashboard') }}" class="xl:hidden block me-2">
-                <img src="{{ asset('assets/images/logo-icon-64.png') }}" height="32" class="md:hidden block" alt="">
-                <span class="md:block hidden">
-                    <img src="{{ asset('assets/images/logo-dark.png') }}" class="inline-block" alt="">
-                </span>
-            </a>
+            <a href="{{ route('dashboard') }}" class="xl:hidden block me-2">@include('partials.brand', ['tone' => 'dark', 'size' => 26])</a>
 
             <a id="close-sidebar" class="size-8 inline-flex items-center justify-center tracking-wide align-middle duration-500 text-[20px] text-center bg-gray-50 hover:bg-gray-100 border border-gray-100 text-slate-900 rounded-full" href="javascript:void(0)">
                 <i class="ri-menu-line"></i>

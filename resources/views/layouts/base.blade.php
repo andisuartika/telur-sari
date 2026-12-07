@@ -5,7 +5,7 @@
         <title>@yield('title', 'Telur Sari') - Telur Sari</title>
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
         <meta name="csrf-token" content="{{ csrf_token() }}">
-        <link rel="shortcut icon" href="{{ asset('assets/images/favicon.ico') }}">
+        <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
 
         <link href="{{ asset('assets/libs/simplebar/simplebar.min.css') }}" rel="stylesheet">
         <link href="{{ asset('assets/libs/remixicon/fonts/remixicon.css') }}" rel="stylesheet">
