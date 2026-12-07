@@ -8,6 +8,8 @@ use App\Http\Controllers\Master\SupplierController;
 use App\Http\Controllers\Master\UnitController;
 use App\Http\Controllers\Purchases\OpeningBalanceController;
 use App\Http\Controllers\Purchases\PurchaseController;
+use App\Http\Controllers\Sales\PaymentController;
+use App\Http\Controllers\Sales\SaleController;
 use App\Http\Controllers\Settings\RoleController;
 use App\Http\Controllers\Settings\UserController;
 use Illuminate\Support\Facades\Route;
@@ -26,6 +28,7 @@ Route::middleware('auth')->group(function () {
     Route::prefix('master')->name('master.')->group(function () {
         Route::post('units/quick', [UnitController::class, 'quick'])->name('units.quick')->middleware('can:master.manage');
 
+        Route::get('customers/{id}', [CustomerController::class, 'show'])->name('customers.show')->whereNumber('id')->middleware('can:master.view');
         Route::get('suppliers/{id}', [SupplierController::class, 'show'])->name('suppliers.show')->whereNumber('id')->middleware('can:master.view');
 
         foreach ([
@@ -51,6 +54,22 @@ Route::middleware('auth')->group(function () {
         Route::post('{id}/bayar', [PurchaseController::class, 'pay'])->name('pay')->whereNumber('id')->middleware('can:purchases.pay');
         Route::post('{id}/bayar/{paymentId}/batal', [PurchaseController::class, 'voidPayment'])->name('pay.void')->whereNumber(['id', 'paymentId'])->middleware('can:purchases.pay');
         Route::post('{id}/batal', [PurchaseController::class, 'void'])->name('void')->whereNumber('id')->middleware('can:purchases.void');
+    });
+
+    Route::prefix('penjualan')->name('sales.')->group(function () {
+        Route::get('/', [SaleController::class, 'index'])->name('index')->middleware('can:sales.view');
+        Route::get('baru', [SaleController::class, 'create'])->name('create')->middleware('can:sales.create');
+        Route::post('/', [SaleController::class, 'store'])->name('store')->middleware('can:sales.create');
+        Route::get('{id}', [SaleController::class, 'show'])->name('show')->whereNumber('id')->middleware('can:sales.view');
+        Route::post('{id}/batal', [SaleController::class, 'void'])->name('void')->whereNumber('id')->middleware('can:sales.void');
+    });
+
+    Route::prefix('pembayaran')->name('payments.')->group(function () {
+        Route::get('/', [PaymentController::class, 'index'])->name('index')->middleware('can:payments.view');
+        Route::get('baru', [PaymentController::class, 'create'])->name('create')->middleware('can:payments.create');
+        Route::post('/', [PaymentController::class, 'store'])->name('store')->middleware('can:payments.create');
+        Route::get('tagihan/{customerId}', [PaymentController::class, 'invoices'])->name('invoices')->whereNumber('customerId')->middleware('can:payments.create');
+        Route::post('{id}/batal', [PaymentController::class, 'void'])->name('void')->whereNumber('id')->middleware('can:payments.void');
     });
 
     Route::prefix('saldo-awal')->name('opening.')->group(function () {

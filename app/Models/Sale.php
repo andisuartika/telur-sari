@@ -47,6 +47,18 @@ class Sale extends Model
         return $this->status === SaleStatus::Void ? 0 : $this->total - $this->paid_amount;
     }
 
+    /** voided | paid | overdue | partial | unpaid */
+    public function paymentStatus(): string
+    {
+        return match (true) {
+            $this->status === SaleStatus::Void => 'voided',
+            $this->status === SaleStatus::Paid => 'paid',
+            $this->due_at !== null && $this->due_at->lt(today()) => 'overdue',
+            $this->status === SaleStatus::Partial => 'partial',
+            default => 'unpaid',
+        };
+    }
+
     /** Hitung ulang jumlah terbayar dari pembayaran yang tidak dibatalkan. */
     public function refreshPayment(): void
     {

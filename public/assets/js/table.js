@@ -19,6 +19,8 @@
         window.initMapPickers?.(body);
         window.initComboboxes?.(body);
         window.initPurchaseLines?.(body);
+        window.initSaleForm?.(body);
+        window.initPaymentForm?.(body);
         body.querySelector('input:not([type=hidden]):not([type=checkbox]), select, textarea')?.focus();
     }
 
