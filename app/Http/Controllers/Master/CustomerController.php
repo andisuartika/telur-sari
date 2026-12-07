@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers\Master;
 
+use App\Enums\SaleStatus;
 use App\Http\Requests\Master\CustomerRequest;
 use App\Models\Customer;
 use App\Support\Format;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class CustomerController extends MasterController
 {
@@ -32,6 +35,27 @@ class CustomerController extends MasterController
     protected function singular(): string
     {
         return 'Pelanggan';
+    }
+
+    /** Detail pelanggan: profil, peta, tagihan, riwayat nota dan pembayaran. */
+    public function show(int $id): View
+    {
+        $customer = Customer::findOrFail($id);
+
+        $live = $customer->sales()->where('status', '!=', SaleStatus::Void->value);
+        $stats = [
+            'count' => (clone $live)->count(),
+            'total' => (int) (clone $live)->sum('total'),
+            'last' => (clone $live)->max('sold_at'),
+            'receivable' => (int) (clone $live)->open()->sum(DB::raw('total - paid_amount')),
+            'overdue' => (int) (clone $live)->open()->whereDate('due_at', '<', today()->toDateString())->sum(DB::raw('total - paid_amount')),
+            'overdue_count' => (clone $live)->open()->whereDate('due_at', '<', today()->toDateString())->count(),
+        ];
+
+        $sales = $customer->sales()->with('items.product')->orderByDesc('sold_at')->orderByDesc('id')->paginate(10);
+        $payments = $customer->payments()->with('allocations.sale')->orderByDesc('paid_at')->orderByDesc('id')->limit(10)->get();
+
+        return view('master.customers.show', compact('customer', 'stats', 'sales', 'payments'));
     }
 
     protected function fields(): array

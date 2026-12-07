@@ -26,6 +26,11 @@ class Customer extends Model
         return $this->hasMany(Sale::class);
     }
 
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
     public function trayMovements(): HasMany
     {
         return $this->hasMany(TrayMovement::class);
