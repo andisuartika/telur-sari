@@ -10,8 +10,8 @@ use App\Enums\TrayType;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Batch;
 use App\Models\Customer;
-use App\Models\EggType;
 use App\Models\Payment;
+use App\Models\Product;
 use App\Models\Sale;
 use App\Models\Supplier;
 use App\Services\PaymentService;
@@ -28,25 +28,25 @@ class TelurSariTest extends TestCase
 
     private Customer $hotel;
 
-    private EggType $besar;
+    private Product $besar;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->seed();
         $this->hotel = Customer::firstWhere('name', 'Hotel The Lovina');
-        $this->besar = EggType::firstWhere('name', 'Telur Ayam Besar');
+        $this->besar = Product::firstWhere('name', 'Telur Ayam Besar');
     }
 
     private function buy(int $trays, int $price, string $date = '2026-12-01'): Batch
     {
         return app(PurchaseService::class)->record(
             ['supplier_id' => Supplier::first()->id, 'purchased_at' => $date],
-            [['egg_type_id' => $this->besar->id, 'trays' => $trays, 'price_per_tray' => $price]],
+            [['product_id' => $this->besar->id, 'packs' => $trays, 'price_per_pack' => $price]],
         )->batches()->first();
     }
 
-    private function sell(Batch $batch, int $qty, int $price, SaleUnit $unit = SaleUnit::Tray, string $date = '2026-12-04', ?int $paid = null): Sale
+    private function sell(Batch $batch, int $qty, int $price, SaleUnit $unit = SaleUnit::Pack, string $date = '2026-12-04', ?int $paid = null): Sale
     {
         return app(SaleService::class)->record(
             ['customer_id' => $this->hotel->id, 'sold_at' => $date],
@@ -63,8 +63,8 @@ class TelurSariTest extends TestCase
         $sale = app(SaleService::class)->record(
             ['customer_id' => $this->hotel->id, 'sold_at' => '2026-12-04'],
             [
-                ['batch_id' => $first->id, 'quantity' => 80, 'unit' => SaleUnit::Tray, 'unit_price' => 47000],
-                ['batch_id' => $second->id, 'quantity' => 20, 'unit' => SaleUnit::Tray, 'unit_price' => 47000],
+                ['batch_id' => $first->id, 'quantity' => 80, 'unit' => SaleUnit::Pack, 'unit_price' => 47000],
+                ['batch_id' => $second->id, 'quantity' => 20, 'unit' => SaleUnit::Pack, 'unit_price' => 47000],
             ],
         );
 
@@ -80,7 +80,7 @@ class TelurSariTest extends TestCase
         $batch = $this->buy(1, 43000);
 
         for ($i = 0; $i < 30; $i++) {
-            $this->sell($batch, 1, 1600, SaleUnit::Egg);
+            $this->sell($batch, 1, 1600, SaleUnit::Base);
         }
 
         $this->assertSame(43000, (int) $batch->saleItems()->sum('cost'));
@@ -129,7 +129,7 @@ class TelurSariTest extends TestCase
         $batch = $this->buy(10, 43000);
         $sale = app(SaleService::class)->record(
             ['customer_id' => $this->hotel->id, 'sold_at' => '2026-12-04'],
-            [['batch_id' => $batch->id, 'quantity' => 10, 'unit' => SaleUnit::Tray, 'unit_price' => 47000]],
+            [['batch_id' => $batch->id, 'quantity' => 10, 'unit' => SaleUnit::Pack, 'unit_price' => 47000]],
             ['amount' => 470_000, 'method' => PaymentMethod::Cash],
             [['type' => TrayType::Paper, 'qty_out' => 10, 'qty_in' => 4]],
         );
@@ -201,7 +201,7 @@ class TelurSariTest extends TestCase
     public function test_opening_balance_is_stock_but_not_a_purchase(): void
     {
         app(PurchaseService::class)->openingBalance(
-            ['egg_type_id' => $this->besar->id, 'trays' => 6, 'price_per_tray' => 43000], '2026-12-07');
+            ['product_id' => $this->besar->id, 'packs' => 6, 'price_per_pack' => 43000], '2026-12-07');
 
         $this->assertSame(180, $this->besar->stock());
         $this->assertSame(0, app(ReportService::class)->summary('2026-12-01', '2026-12-31')['purchases']);

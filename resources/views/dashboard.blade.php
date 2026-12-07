@@ -8,7 +8,7 @@
     $margin = $month['revenue'] > 0 ? round($month['gross_profit'] / $month['revenue'] * 100, 1) : 0;
 
     $stats = [
-        ['Total stok', Format::stock($stock_qty), 'Nilai modal '.Format::rupiah($stock_cost), 'ri-stack-line', 'bg-amber-50 text-amber-600', ''],
+        ['Nilai stok (modal)', Format::rupiah($stock_cost), $stock_products.' produk punya stok', 'ri-stack-line', 'bg-amber-50 text-amber-600', ''],
         ['Omzet '.$month_label, Format::rupiah($month['revenue']), 'Laba kotor '.Format::rupiah($month['gross_profit']).' · '.$margin.'%', 'ri-line-chart-line', 'bg-indigo-50 text-primary', ''],
         ['Laba bersih '.$month_label, Format::rupiah($month['net_profit']), 'Setelah HPP, telur rusak, dan pengeluaran', $profitUp ? 'ri-funds-line' : 'ri-arrow-down-circle-line', $profitUp ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600', $profitUp ? '' : 'text-rose-600'],
         ['Piutang berjalan', Format::rupiah($receivable['total']), $totalOpen.' nota belum lunas', 'ri-hand-coin-line', 'bg-sky-50 text-sky-600', ''],
@@ -70,8 +70,8 @@
 
     <div class="{{ $card }} p-5">
         <h6 class="font-bold text-base m-0">Komposisi stok</h6>
-        <p class="text-slate-400 text-sm m-0">Per jenis telur (dalam kerat)</p>
-        @if ($stock_qty > 0)
+        <p class="text-slate-400 text-sm m-0">Per produk, menurut nilai modal</p>
+        @if ($stock_cost > 0)
             <div id="stock-chart" class="mt-3"></div>
         @else
             <div class="text-center text-slate-400 py-12">
@@ -82,16 +82,16 @@
     </div>
 </div>
 
-{{-- Stok per jenis dan batch --}}
+{{-- Stok per produk dan batch --}}
 <div class="mt-8 mb-4 flex items-center justify-between">
-    <h6 class="font-bold text-lg m-0">Stok per jenis dan batch</h6>
+    <h6 class="font-bold text-lg m-0">Stok per produk dan batch</h6>
     <span class="text-slate-400 text-sm">Dipilih manual saat menjual</span>
 </div>
 
 @if ($stock->isEmpty())
     <div class="{{ $card }} p-10 text-center text-slate-400">
         <i class="ri-database-2-line text-4xl"></i>
-        <p class="mt-2 mb-0">Belum ada jenis telur aktif. Jalankan <code>php artisan db:seed</code>.</p>
+        <p class="mt-2 mb-0">Belum ada produk aktif. Jalankan <code>php artisan db:seed</code>.</p>
     </div>
 @else
     <div class="grid xl:grid-cols-3 md:grid-cols-2 gap-5">
@@ -109,8 +109,8 @@
                     @endif
                 </div>
 
-                <p class="text-3xl font-bold mt-4 mb-0 {{ $row['qty'] === 0 ? 'text-slate-300' : '' }}">{{ Format::stock($row['qty']) }}</p>
-                <p class="text-slate-400 text-xs mt-1">{{ number_format($row['qty'], 0, ',', '.') }} butir</p>
+                <p class="text-3xl font-bold mt-4 mb-0 {{ $row['qty'] === 0 ? 'text-slate-300' : '' }}">{{ $row['type']->format($row['qty']) }}</p>
+                <p class="text-slate-400 text-xs mt-1">{{ $row['type']->packRule() }}</p>
 
                 @if ($row['batches']->isNotEmpty())
                     <ul class="list-none p-0 m-0 mt-4 pt-4 border-t border-gray-100 space-y-4">
@@ -119,17 +119,17 @@
                             <li>
                                 <div class="flex justify-between gap-2 text-sm">
                                     <span class="font-semibold truncate">{{ $batch->purchase?->supplier?->name ?? 'Saldo awal' }}</span>
-                                    <span class="font-semibold shrink-0">{{ Format::stock($batch->qty_remaining, $batch->eggs_per_tray) }}</span>
+                                    <span class="font-semibold shrink-0">{{ $row['type']->format($batch->qty_remaining, $batch->units_per_pack) }}</span>
                                 </div>
                                 <div class="flex justify-between gap-2 text-xs text-slate-400 mt-0.5">
-                                    <span>{{ $batch->received_at->format('d M Y') }} · modal {{ Format::rupiah($batch->price_per_tray) }}/kerat</span>
+                                    <span>{{ $batch->received_at->format('d M Y') }} · modal {{ Format::rupiah($batch->price_per_pack) }}/{{ $batch->units_per_pack > 1 ? $row['type']->pack_unit : $row['type']->unit }}</span>
                                     <span>{{ $pct }}% sisa</span>
                                 </div>
                                 <div class="h-1.5 rounded-full bg-gray-100 mt-2 overflow-hidden">
                                     <div class="h-full rounded-full {{ $pct <= 20 ? 'bg-amber-500' : 'bg-primary' }}" style="width: {{ $pct }}%"></div>
                                 </div>
-                                @if ($batch->suggested_price_per_tray)
-                                    <p class="text-xs text-slate-400 mt-1 mb-0">Harga jual saran {{ Format::rupiah($batch->suggested_price_per_tray) }}/kerat</p>
+                                @if ($batch->suggested_price_per_pack)
+                                    <p class="text-xs text-slate-400 mt-1 mb-0">Harga jual saran {{ Format::rupiah($batch->suggested_price_per_pack) }}/{{ $batch->units_per_pack > 1 ? $row['type']->pack_unit : $row['type']->unit }}</p>
                                 @endif
                             </li>
                         @endforeach
@@ -230,17 +230,17 @@
         noData: { text: 'Belum ada penjualan' },
     }).render();
 
-    @if ($stock_qty > 0)
+    @if ($stock_cost > 0)
     new ApexCharts(document.querySelector('#stock-chart'), {
         chart: { type: 'donut', height: 300, fontFamily: 'Nunito, sans-serif' },
-        series: @json($stock->map(fn ($r) => round($r['qty'] / config('telur.eggs_per_tray'), 1))->values()),
+        series: @json($stock->map(fn ($r) => $r['cost'])->values()),
         labels: @json($stock->map(fn ($r) => $r['type']->name)->values()),
         colors: ['#f59e0b', '#4f39f6', '#10b981', '#0ea5e9', '#f43f5e'],
         dataLabels: { enabled: false },
         stroke: { width: 2, colors: ['#fff'] },
         legend: { position: 'bottom', markers: { shape: 'circle' } },
-        plotOptions: { pie: { donut: { size: '68%', labels: { show: true, total: { show: true, label: 'Total', formatter: (w) => w.globals.seriesTotals.reduce((a, b) => a + b, 0).toLocaleString('id-ID', {maximumFractionDigits: 1}) + ' kerat' } } } } },
-        tooltip: { y: { formatter: (v) => v + ' kerat' } },
+        plotOptions: { pie: { donut: { size: '68%', labels: { show: true, total: { show: true, label: 'Total', formatter: (w) => compact(w.globals.seriesTotals.reduce((a, b) => a + b, 0)) } } } } },
+        tooltip: { y: { formatter: rupiah } },
     }).render();
     @endif
 </script>

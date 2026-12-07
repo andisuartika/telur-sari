@@ -11,18 +11,18 @@ use Illuminate\Support\Facades\DB;
 class StockService
 {
     /**
-     * Ambil butir dari batch dan kembalikan nilai modalnya.
+     * Ambil satuan dasar dari batch dan kembalikan nilai modalnya.
      * Modal dibagi dari sisa modal, jadi saat batch habis tidak ada selisih rupiah.
      * Wajib dipanggil di dalam transaksi database dengan batch yang sudah dikunci.
      */
     public function take(Batch $batch, int $qty): int
     {
         if ($qty <= 0) {
-            throw new BusinessRuleException('Jumlah telur harus lebih dari nol.');
+            throw new BusinessRuleException('Jumlah harus lebih dari nol.');
         }
 
         if ($qty > $batch->qty_remaining) {
-            throw new BusinessRuleException("Stok batch tidak cukup. Tersisa {$batch->qty_remaining} butir.");
+            throw new BusinessRuleException("Stok batch tidak cukup. Tersisa {$batch->product->format($batch->qty_remaining, $batch->units_per_pack)}.");
         }
 
         $cost = $qty === $batch->qty_remaining
@@ -45,7 +45,7 @@ class StockService
         ]);
     }
 
-    /** Telur retak/busuk (qty negatif) atau selisih hitung fisik (boleh positif). */
+    /** Barang rusak/busuk (qty negatif) atau selisih hitung fisik (boleh positif). */
     public function adjust(Batch $batch, int $qty, AdjustmentReason $reason, string $date, ?string $note = null): StockAdjustment
     {
         if ($qty === 0) {

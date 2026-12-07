@@ -5,7 +5,7 @@ namespace Database\Seeders;
 use App\Enums\PaymentMethod;
 use App\Enums\SaleUnit;
 use App\Models\Customer;
-use App\Models\EggType;
+use App\Models\Product;
 use App\Models\Supplier;
 use App\Services\PurchaseService;
 use App\Services\SaleService;
@@ -21,7 +21,7 @@ class DemoSeeder extends Seeder
     {
         $this->call(DatabaseSeeder::class);
 
-        $types = EggType::pluck('id', 'name');
+        $types = Product::pluck('id', 'name');
         $supplier = fn (string $name) => Supplier::firstWhere('name', $name)->id;
         $customer = fn (string $name) => Customer::firstWhere('name', $name)->id;
         $day = fn (int $ago) => today()->subDays($ago)->toDateString();
@@ -31,16 +31,16 @@ class DemoSeeder extends Seeder
 
         $buy = fn (string $sup, int $ago, array $lines) => $purchases->record(
             ['supplier_id' => $supplier($sup), 'purchased_at' => $day($ago)],
-            array_map(fn ($l) => ['egg_type_id' => $types[$l[0]], 'trays' => $l[1], 'price_per_tray' => $l[2]], $lines),
+            array_map(fn ($l) => ['product_id' => $types[$l[0]], 'packs' => $l[1], 'price_per_pack' => $l[2]], $lines),
         )->batches;
 
         $old = $buy('Kandang Penglatan', 18, [['Telur Ayam Besar', 120, 43000], ['Telur Ayam Kecil', 40, 36000]]);
         $new = $buy('Kandang Bengkale', 6, [['Telur Ayam Besar', 90, 44500], ['Telur Ayam Tanggung', 50, 40000]]);
 
-        $besar1 = $old->firstWhere('egg_type_id', $types['Telur Ayam Besar']);
-        $kecil = $old->firstWhere('egg_type_id', $types['Telur Ayam Kecil']);
-        $besar2 = $new->firstWhere('egg_type_id', $types['Telur Ayam Besar']);
-        $tanggung = $new->firstWhere('egg_type_id', $types['Telur Ayam Tanggung']);
+        $besar1 = $old->firstWhere('product_id', $types['Telur Ayam Besar']);
+        $kecil = $old->firstWhere('product_id', $types['Telur Ayam Kecil']);
+        $besar2 = $new->firstWhere('product_id', $types['Telur Ayam Besar']);
+        $tanggung = $new->firstWhere('product_id', $types['Telur Ayam Tanggung']);
 
         $sell = function (string $cust, int $ago, $batch, int $qty, int $price, ?int $paid = null, ?int $dueAgo = null) use ($sales, $customer, $day) {
             $header = ['customer_id' => $customer($cust), 'sold_at' => $day($ago)];
@@ -49,7 +49,7 @@ class DemoSeeder extends Seeder
             }
             $sales->record(
                 $header,
-                [['batch_id' => $batch->id, 'quantity' => $qty, 'unit' => SaleUnit::Tray, 'unit_price' => $price]],
+                [['batch_id' => $batch->id, 'quantity' => $qty, 'unit' => SaleUnit::Pack, 'unit_price' => $price]],
                 $paid ? ['amount' => $paid, 'method' => PaymentMethod::Cash] : null,
             );
         };

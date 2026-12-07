@@ -48,7 +48,7 @@ class SaleService
                 $unit = $line['unit'];
                 $quantity = (int) $line['quantity'];
                 $unitPrice = (int) $line['unit_price'];
-                $eggs = $unit === SaleUnit::Tray ? $quantity * $batch->eggs_per_tray : $quantity;
+                $units = $unit === SaleUnit::Pack ? $quantity * $batch->units_per_pack : $quantity;
                 $subtotal = (int) ($line['subtotal'] ?? $quantity * $unitPrice);
 
                 if ($unitPrice < 0 || $subtotal < 0) {
@@ -57,14 +57,14 @@ class SaleService
 
                 $sale->items()->create([
                     'batch_id' => $batch->id,
-                    'egg_type_id' => $batch->egg_type_id,
+                    'product_id' => $batch->product_id,
                     'quantity' => $quantity,
                     'unit' => $unit,
-                    'eggs_per_tray' => $batch->eggs_per_tray,
-                    'total_eggs' => $eggs,
+                    'units_per_pack' => $batch->units_per_pack,
+                    'total_units' => $units,
                     'unit_price' => $unitPrice,
                     'subtotal' => $subtotal,
-                    'cost' => $this->stock->take($batch, $eggs),
+                    'cost' => $this->stock->take($batch, $units),
                 ]);
 
                 $total += $subtotal;
@@ -122,7 +122,7 @@ class SaleService
 
             foreach ($sale->items as $item) {
                 $batch = Batch::lockForUpdate()->findOrFail($item->batch_id);
-                $this->stock->putBack($batch, $item->total_eggs, $item->cost);
+                $this->stock->putBack($batch, $item->total_units, $item->cost);
             }
 
             TrayMovement::where('sale_id', $sale->id)->delete();

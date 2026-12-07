@@ -9,18 +9,26 @@ class Format
         return ($amount < 0 ? '-' : '').'Rp'.number_format(abs($amount), 0, ',', '.');
     }
 
-    /** Butir menjadi teks "12 kerat 5 butir". */
-    public static function stock(int $eggs, ?int $perTray = null): string
+    /**
+     * Jumlah satuan dasar menjadi teks kemasan, mis. 65 → "2 kerat 5 butir".
+     * Produk tanpa kemasan ($perPack = 1) cukup "65 butir".
+     */
+    public static function stock(int $qty, int $perPack = 1, string $packUnit = 'kemasan', string $unit = 'unit'): string
     {
-        $perTray ??= config('telur.eggs_per_tray');
-        $trays = intdiv($eggs, $perTray);
-        $loose = $eggs % $perTray;
+        $fmt = fn (int $n) => number_format($n, 0, ',', '.');
+
+        if ($perPack <= 1) {
+            return $fmt($qty).' '.$unit;
+        }
+
+        $packs = intdiv($qty, $perPack);
+        $loose = $qty % $perPack;
 
         return match (true) {
-            $eggs === 0 => '0 kerat',
-            $loose === 0 => "{$trays} kerat",
-            $trays === 0 => "{$loose} butir",
-            default => "{$trays} kerat {$loose} butir",
+            $qty === 0 => "0 {$packUnit}",
+            $loose === 0 => $fmt($packs)." {$packUnit}",
+            $packs === 0 => $fmt($loose)." {$unit}",
+            default => $fmt($packs)." {$packUnit} {$loose} {$unit}",
         };
     }
 }

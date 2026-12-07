@@ -13,8 +13,8 @@ class SaleItem extends Model
     protected $casts = [
         'unit' => SaleUnit::class,
         'quantity' => 'integer',
-        'eggs_per_tray' => 'integer',
-        'total_eggs' => 'integer',
+        'units_per_pack' => 'integer',
+        'total_units' => 'integer',
         'unit_price' => 'integer',
         'subtotal' => 'integer',
         'cost' => 'integer',
@@ -30,8 +30,8 @@ class SaleItem extends Model
         return $this->belongsTo(Batch::class);
     }
 
-    public function eggType(): BelongsTo
+    public function product(): BelongsTo
     {
-        return $this->belongsTo(EggType::class);
+        return $this->belongsTo(Product::class);
     }
 }

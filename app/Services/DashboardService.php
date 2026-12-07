@@ -2,11 +2,11 @@
 
 namespace App\Services;
 
+use App\Enums\SaleStatus;
 use App\Models\Batch;
-use App\Models\EggType;
+use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
-use App\Enums\SaleStatus;
 use Illuminate\Support\Collection;
 
 /** Hanya membaca data untuk dashboard. Tidak mengubah apa pun. */
@@ -15,9 +15,9 @@ class DashboardService
     public function __construct(private ReportService $reports) {}
 
     /**
-     * Stok per jenis telur, lengkap dengan batch yang masih ada isinya.
+     * Stok per produk, lengkap dengan batch yang masih ada isinya.
      *
-     * @return Collection<int,array{type:EggType,qty:int,cost:int,batches:Collection<int,Batch>}>
+     * @return Collection<int,array{type:Product,qty:int,cost:int,batches:Collection<int,Batch>}>
      */
     public function stockByType(): Collection
     {
@@ -26,9 +26,9 @@ class DashboardService
             ->orderBy('received_at')
             ->orderBy('id')
             ->get()
-            ->groupBy('egg_type_id');
+            ->groupBy('product_id');
 
-        return EggType::where('is_active', true)->orderBy('name')->get()->map(fn (EggType $type) => [
+        return Product::where('is_active', true)->orderBy('name')->get()->map(fn (Product $type) => [
             'type' => $type,
             'qty' => (int) ($batches[$type->id] ?? collect())->sum('qty_remaining'),
             'cost' => (int) ($batches[$type->id] ?? collect())->sum('cost_remaining'),
@@ -91,7 +91,7 @@ class DashboardService
 
         return [
             'stock' => $stock,
-            'stock_qty' => (int) $stock->sum('qty'),
+            'stock_products' => $stock->filter(fn ($r) => $r['qty'] > 0)->count(),
             'stock_cost' => (int) $stock->sum('cost'),
             'receivable' => $this->receivableSummary(),
             'month' => $this->reports->summary(today()->startOfMonth()->toDateString(), today()->toDateString()),

@@ -13,13 +13,13 @@ class Batch extends Model
 
     protected $casts = [
         'received_at' => 'date',
-        'eggs_per_tray' => 'integer',
+        'units_per_pack' => 'integer',
         'qty_in' => 'integer',
         'qty_remaining' => 'integer',
-        'price_per_tray' => 'integer',
+        'price_per_pack' => 'integer',
         'total_cost' => 'integer',
         'cost_remaining' => 'integer',
-        'suggested_price_per_tray' => 'integer',
+        'suggested_price_per_pack' => 'integer',
     ];
 
     public function purchase(): BelongsTo
@@ -27,9 +27,9 @@ class Batch extends Model
         return $this->belongsTo(Purchase::class);
     }
 
-    public function eggType(): BelongsTo
+    public function product(): BelongsTo
     {
-        return $this->belongsTo(EggType::class);
+        return $this->belongsTo(Product::class);
     }
 
     public function saleItems(): HasMany
@@ -51,16 +51,15 @@ class Batch extends Model
     public function label(): string
     {
         $source = $this->purchase?->supplier?->name ?? 'Saldo awal';
-        $trays = intdiv($this->qty_remaining, $this->eggs_per_tray);
-        $loose = $this->qty_remaining % $this->eggs_per_tray;
+        $product = $this->product;
 
         return sprintf(
-            '%s · %s · modal Rp%s/kerat · sisa %d kerat %d butir',
+            '%s · %s · modal Rp%s/%s · sisa %s',
             $this->received_at->format('d/m/Y'),
             $source,
-            number_format($this->price_per_tray, 0, ',', '.'),
-            $trays,
-            $loose,
+            number_format($this->price_per_pack, 0, ',', '.'),
+            $this->units_per_pack > 1 ? $product->pack_unit : $product->unit,
+            $product->format($this->qty_remaining, $this->units_per_pack),
         );
     }
 }

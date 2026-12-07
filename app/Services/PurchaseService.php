@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\BusinessRuleException;
 use App\Models\Batch;
+use App\Models\Product;
 use App\Models\Purchase;
 use Illuminate\Support\Facades\DB;
 
@@ -13,7 +14,7 @@ class PurchaseService
      * Catat pembelian dari supplier. Tiap baris menjadi satu batch stok.
      *
      * @param  array{supplier_id:int, purchased_at:string, invoice_no?:?string, note?:?string}  $header
-     * @param  array<int, array{egg_type_id:int, trays?:int, loose_eggs?:int, price_per_tray:int, suggested_price_per_tray?:?int}>  $lines
+     * @param  array<int, array{product_id:int, packs?:int, loose_units?:int, price_per_pack:int, suggested_price_per_pack?:?int, units_per_pack?:int}>  $lines
      */
     public function record(array $header, array $lines): Purchase
     {
@@ -70,33 +71,34 @@ class PurchaseService
 
     private function createBatch(array $line, string $date, ?int $purchaseId): Batch
     {
-        $perTray = config('telur.eggs_per_tray');
-        $trays = (int) ($line['trays'] ?? 0);
-        $loose = (int) ($line['loose_eggs'] ?? 0);
-        $price = (int) $line['price_per_tray'];
-        $qty = $trays * $perTray + $loose;
+        // Isi per kemasan dicatat di batch, jadi riwayat tidak berubah kalau pengaturan produk diganti.
+        $perPack = (int) ($line['units_per_pack'] ?? Product::findOrFail($line['product_id'])->units_per_pack);
+        $packs = (int) ($line['packs'] ?? 0);
+        $loose = (int) ($line['loose_units'] ?? 0);
+        $price = (int) $line['price_per_pack'];
+        $qty = $packs * $perPack + $loose;
 
-        if ($trays < 0 || $loose < 0 || $qty <= 0) {
-            throw new BusinessRuleException('Jumlah telur harus lebih dari nol.');
+        if ($perPack < 1 || $packs < 0 || $loose < 0 || $qty <= 0) {
+            throw new BusinessRuleException('Jumlah barang harus lebih dari nol.');
         }
 
         if ($price < 0) {
             throw new BusinessRuleException('Harga beli tidak boleh negatif.');
         }
 
-        $cost = (int) round($qty * $price / $perTray);
+        $cost = (int) round($qty * $price / $perPack);
 
         return Batch::create([
             'purchase_id' => $purchaseId,
-            'egg_type_id' => $line['egg_type_id'],
+            'product_id' => $line['product_id'],
             'received_at' => $date,
-            'eggs_per_tray' => $perTray,
+            'units_per_pack' => $perPack,
             'qty_in' => $qty,
             'qty_remaining' => $qty,
-            'price_per_tray' => $price,
+            'price_per_pack' => $price,
             'total_cost' => $cost,
             'cost_remaining' => $cost,
-            'suggested_price_per_tray' => $line['suggested_price_per_tray'] ?? null,
+            'suggested_price_per_pack' => $line['suggested_price_per_pack'] ?? null,
         ]);
     }
 }
