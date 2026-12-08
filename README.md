@@ -28,7 +28,7 @@ Database memakai MySQL di Docker (`compose.yaml`; data tersimpan di volume `mysq
 - [x] Pembelian, saldo awal, detail supplier
 - [x] Penjualan, pembayaran pelanggan, detail pelanggan
 - [x] Krat (di nota dan di luar nota), stok per batch, penyesuaian stok
-- [ ] Pengeluaran, laporan
+- [x] Pengeluaran, laporan laba rugi dan arus kas, export Excel dan cetak/PDF
 - [ ] Cetak nota thermal (opsional)
 
 ## Aturan penting
@@ -36,6 +36,6 @@ Database memakai MySQL di Docker (`compose.yaml`; data tersimpan di volume `mysq
 - Uang disimpan sebagai rupiah bulat, stok dalam satuan dasar produk (telur: butir, 1 kerat = 30 butir). Satuan dan isi kemasan diatur per produk.
 - Satu baris penjualan = satu batch. Ambil dari dua batch berarti dua baris.
 - Layar tidak boleh mengubah stok atau tagihan langsung. Selalu lewat `app/Services`:
-  `PurchaseService`, `SaleService`, `PaymentService`, `StockService`, `TrayService`, `ReportService`.
+  `PurchaseService`, `SaleService`, `PaymentService`, `StockService`, `TrayService`, `ExpenseService`, `ReportService`.
 - Pelanggaran aturan usaha dilempar sebagai `BusinessRuleException` (pesannya siap ditampilkan).
 - Transaksi tidak dihapus, tetapi dibatalkan (`void`).
