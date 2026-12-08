@@ -384,6 +384,37 @@ class SaleTest extends TestCase
             ->get("/master/customers/{$this->customer->id}")->assertForbidden();
     }
 
+    public function test_invoice_siap_cetak_tanpa_modal_dan_laba(): void
+    {
+        config(['telur.business.bank' => 'BRI 1234 a.n. Telur Sari', 'telur.business.address' => 'Jl. Pantai Lovina']);
+        $this->customer->update(['whatsapp' => '0812-1111-2222', 'address' => 'Jl. Hotel 1']);
+        $sale = $this->sell(['paid_amount' => 150000, 'payment_method' => 'transfer']);
+
+        $this->get("/penjualan/{$sale->id}/invoice")->assertOk()
+            ->assertSee('INVOICE')->assertSee($sale->number)->assertSee('Hotel SGR')->assertSee('Jl. Hotel 1')->assertSee('Jl. Pantai Lovina')
+            ->assertSee('Telur Ayam Besar')->assertSee('10 kerat')->assertSee('Rp65.000')->assertSee('Rp650.000')
+            ->assertSee('Rp150.000')->assertSee('Rp500.000')->assertSee('DIBAYAR SEBAGIAN')->assertSee('BRI 1234 a.n. Telur Sari')
+            ->assertSee('Cetak / simpan PDF')->assertSee('https://wa.me/6281211112222?text=', false)
+            ->assertDontSee('Laba')->assertDontSee('modal');
+
+        $this->get("/penjualan/{$sale->id}")->assertSee("/penjualan/{$sale->id}/invoice", false);
+        $this->get('/penjualan')->assertSee("/penjualan/{$sale->id}/invoice", false);
+        $this->get('/penjualan/9999/invoice')->assertNotFound();
+    }
+
+    public function test_invoice_lunas_dan_dibatalkan(): void
+    {
+        $paid = $this->sell(['paid_amount' => 650000, 'payment_method' => 'cash']);
+        $this->get("/penjualan/{$paid->id}/invoice")->assertSee('LUNAS')->assertDontSee('Jatuh tempo')->assertDontSee('Pembayaran transfer');
+
+        $void = $this->sell();
+        app(SaleService::class)->void($void, 'salah');
+        $this->get("/penjualan/{$void->id}/invoice")->assertSee('DIBATALKAN');
+
+        $this->actingAs(User::factory()->withPermissions(['products.view'])->create())
+            ->get("/penjualan/{$paid->id}/invoice")->assertForbidden();
+    }
+
     public function test_menu_penjualan_dan_pembayaran_aktif(): void
     {
         $this->get('/')->assertOk()->assertSee(route('sales.index'), false)->assertSee(route('payments.index'), false);

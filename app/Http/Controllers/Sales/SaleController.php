@@ -115,6 +115,14 @@ class SaleController extends Controller
         return view('sales.show', compact('sale', 'cost', 'profit'));
     }
 
+    /** Invoice siap cetak (A4) untuk diberikan ke pelanggan. Tanpa modal dan laba. */
+    public function invoice(int $id): View
+    {
+        $sale = Sale::with(['customer', 'items.product', 'allocations.payment'])->findOrFail($id);
+
+        return view('sales.invoice', ['sale' => $sale, 'business' => config('telur.business')]);
+    }
+
     public function void(VoidSaleRequest $request, int $id): RedirectResponse
     {
         try {
