@@ -126,7 +126,7 @@ tests/Feature/TelurSariTest.php
 
 Urutan:
 
-Selesai: (1) template, layout, login; (2) dashboard; (3) master produk, supplier, pelanggan; produk dinamis; RBAC dinamis; (4) pembelian (tunai/transfer/kredit dengan hutang supplier), saldo awal, dan detail supplier; (5) penjualan, pembayaran pelanggan, dan detail pelanggan; (6) krat, stok per batch, kartu stok, dan penyesuaian stok; (7) pengeluaran, laporan, export Excel dan cetak/PDF; (8) struk thermal. Sesudahnya: semua alert jadi toast SweetAlert2 di pojok kanan (`window.toast(icon, pesan)`, flash session otomatis), pesan validasi bahasa Indonesia (`lang/id`), dan ubah nota penjualan.
+Selesai: (1) template, layout, login; (2) dashboard; (3) master produk, supplier, pelanggan; produk dinamis; RBAC dinamis; (4) pembelian (tunai/transfer/kredit dengan hutang supplier), saldo awal, dan detail supplier; (5) penjualan, pembayaran pelanggan, dan detail pelanggan; (6) krat, stok per batch, kartu stok, dan penyesuaian stok; (7) pengeluaran, laporan, export Excel dan cetak/PDF; (8) struk thermal. Sesudahnya: semua alert jadi toast SweetAlert2 di pojok kanan (`window.toast(icon, pesan)`, flash session otomatis), pesan validasi bahasa Indonesia (`lang/id`), ubah nota penjualan, dan halaman `/tagihan` (piutang per pelanggan, umur piutang belum jatuh tempo/1–7/8–30/>30 hari, filter dan urut, tombol terima pembayaran, pengingat WhatsApp berisi daftar nota dan rekening; tiap pengingat dicatat di tabel `payment_reminders` lewat izin `payments.remind`, dihitung oleh `App\Support\Receivables`; tombol yang sama di detail pelanggan).
 
 Berikutnya:
 
@@ -146,5 +146,5 @@ Lihat `README.md`.
 
 ## 10. Status tes
 
-207 tes lulus (`php artisan test`): alur utama (`TelurSariTest`), login, dashboard, master, produk non-telur, RBAC, master satuan, tabel data, supplier, pelanggan, dropdown pilihan, pembelian dan saldo awal, penjualan dan pembayaran (`SaleTest`, ubah nota `SaleEditTest`), krat, stok, dan penyesuaian (`StockTest`), pengeluaran dan laporan (`ReportTest`), struk thermal (`ReceiptTest`), serta toast dan pesan validasi (`ToastTest`).
+214 tes lulus (`php artisan test`): alur utama (`TelurSariTest`), login, dashboard, master, produk non-telur, RBAC, master satuan, tabel data, supplier, pelanggan, dropdown pilihan, pembelian dan saldo awal, penjualan dan pembayaran (`SaleTest`, ubah nota `SaleEditTest`), krat, stok, dan penyesuaian (`StockTest`), pengeluaran dan laporan (`ReportTest`), struk thermal (`ReceiptTest`), toast dan pesan validasi (`ToastTest`), serta tagihan dan pengingat (`ReceivableTest`).
 Setelah menarik perubahan, jalankan `php artisan migrate` untuk upgrade database lama (data tetap, akun lama otomatis jadi Owner).

@@ -30,6 +30,8 @@ Database memakai MySQL di Docker (`compose.yaml`; data tersimpan di volume `mysq
 - [x] Krat (di nota dan di luar nota), stok per batch, penyesuaian stok
 - [x] Pengeluaran, laporan laba rugi dan arus kas, export Excel dan cetak/PDF
 - [x] Struk thermal 58/80 mm untuk nota dan kwitansi pembayaran (cetak browser atau RawBT)
+- [x] Ubah nota penjualan
+- [x] Tagihan: umur piutang dan pengingat lewat WhatsApp
 
 ## Aturan penting
 
