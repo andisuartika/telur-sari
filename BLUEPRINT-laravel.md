@@ -115,25 +115,26 @@ tests/Feature/TelurSariTest.php
 | `PaymentService::receive($customerId, $amount, $method, $date, $allocations)` | Terima cicilan atau pelunasan |
 | `PaymentService::void($payment, $reason)` | Batalkan pembayaran |
 | `StockService::adjust($batch, $qty, $reason, $date, $note)` | Rusak/retak, busuk, selisih hitung |
+| `TrayService::record($customerId, $type, $out, $in, $date, $note)` | Krat keluar/kembali (juga dipakai `SaleService`) |
 | `ReportService::summary($from, $to)` | Omzet, HPP, laba, arus kas |
 
 ## 8. Yang belum dikerjakan
 
 Urutan:
 
-Selesai: (1) template, layout, login; (2) dashboard; (3) master produk, supplier, pelanggan; produk dinamis; RBAC dinamis; (4) pembelian (tunai/transfer/kredit dengan hutang supplier), saldo awal, dan detail supplier; (5) penjualan, pembayaran pelanggan, dan detail pelanggan.
+Selesai: (1) template, layout, login; (2) dashboard; (3) master produk, supplier, pelanggan; produk dinamis; RBAC dinamis; (4) pembelian (tunai/transfer/kredit dengan hutang supplier), saldo awal, dan detail supplier; (5) penjualan, pembayaran pelanggan, dan detail pelanggan; (6) krat, stok per batch, dan penyesuaian stok.
 
 Berikutnya:
 
 4. ~~Pembelian dan saldo awal~~ (selesai): `/pembelian` (daftar dengan cari, filter status/tanggal, urut; form banyak barang; detail; batalkan dengan alasan), `/saldo-awal` (stok awal, bukan pembelian), dan halaman detail supplier `/master/suppliers/{id}` (profil, peta, statistik, riwayat pembelian). Saldo awal belum bisa dikoreksi di sini; koreksi lewat penyesuaian stok (tahap 6). Pelanggan nanti sama: halaman detail dengan riwayat penjualan dan pembayaran (tahap 5). `credit_limit` dan `payment_term_days` pelanggan baru dipakai (peringatan batas piutang, jatuh tempo bawaan) saat form penjualan dibuat. `payment_term_days` supplier dipakai sebagai jatuh tempo bawaan pembelian kredit (kosong = `telur.default_due_days`).
 5. ~~Penjualan dan pembayaran~~ (selesai): `/penjualan` (daftar dengan cari, filter status/tanggal, urut; form banyak baris di modal dengan pilihan batch, jual per kemasan atau satuan, peringatan harga di bawah modal dan stok kurang, DP/lunas langsung; detail dengan laba per baris; invoice A4 siap cetak/PDF di `/penjualan/{id}/invoice` dengan identitas usaha dari `telur.business` (env `BUSINESS_*`) dan ringkasan ke WhatsApp pelanggan; batalkan dengan alasan), `/pembayaran` (daftar, terima pembayaran untuk satu nota atau melunasi nota terlama dulu, batalkan), dan halaman detail pelanggan `/master/customers/{id}` (profil, peta, piutang dan batas piutang, riwayat nota dan pembayaran). Batas piutang pelanggan hanya peringatan di form, tidak memblokir. Nota belum bisa diubah (batalkan lalu buat ulang). Krat belum ada di form penjualan: dikerjakan di tahap 6 (`SaleService` sudah menerima `$trays`).
-6. Krat dan penyesuaian stok.
+6. ~~Krat dan penyesuaian stok~~ (selesai): krat di form penjualan (kertas/plastik, dibawa dan diterima kembali, saldo pelanggan sebelum/sesudah, peringatan bila tertukar), `/krat` (saldo per pelanggan dan riwayat, catat krat di luar nota termasuk saldo awal krat, izin `stock.trays`), kartu krat di detail pelanggan, nota, dan invoice; `/stok` (stok per produk dan per batch: masuk, terjual, disesuaikan, sisa, nilai sisa); `/stok/kartu` (kartu stok per produk atau per batch: gerak masuk/keluar dari pembelian, saldo awal, penjualan, dan penyesuaian dengan saldo berjalan, saldo awal/akhir periode; dihitung oleh `App\Support\StockLedger`, tanpa tabel baru); `/stok/penyesuaian` (retak/pecah, busuk, selisih hitung fisik kurang/lebih, per satuan atau kemasan, pratinjau stok dan nilai kerugian). Saldo krat pelanggan tidak boleh minus (`TrayService`). Penyesuaian dan catatan krat belum bisa dibatalkan: koreksi dengan catatan kebalikannya.
 7. Pengeluaran, laporan harian/bulanan, export Excel/PDF.
 8. Cetak nota thermal (opsional), diuji dengan HP dan printer milik owner.
 
-Controller, route, dan FormRequest sudah ada untuk login, dashboard, master, pengguna, peran, pembelian, saldo awal, penjualan, dan pembayaran. Belum ada untuk krat, stok, pengeluaran, dan laporan.
+Controller, route, dan FormRequest sudah ada untuk login, dashboard, master, pengguna, peran, pembelian, saldo awal, penjualan, pembayaran, stok, penyesuaian, dan krat. Belum ada untuk pengeluaran dan laporan.
 
-Catatan krat: pelacakan krat (kertas/plastik) masih spesifik telur (`TrayType`). Kalau produk non-telur perlu wadah yang dipinjamkan, jadikan pengaturan per produk saat mengerjakan tahap 6.
+Catatan krat: pelacakan krat (kertas/plastik) masih spesifik telur (`TrayType`) dan tidak terikat produk. Kalau nanti produk non-telur perlu wadah yang dipinjamkan, jadikan pengaturan per produk.
 
 ## 9. Menjalankan
 
@@ -141,5 +142,5 @@ Lihat `README.md`.
 
 ## 10. Status tes
 
-115 tes lulus (`php artisan test`): alur utama (`TelurSariTest`), login, dashboard, master, produk non-telur, RBAC, master satuan, tabel data, supplier, pelanggan, dropdown pilihan, serta pembelian dan saldo awal.
+181 tes lulus (`php artisan test`): alur utama (`TelurSariTest`), login, dashboard, master, produk non-telur, RBAC, master satuan, tabel data, supplier, pelanggan, dropdown pilihan, pembelian dan saldo awal, penjualan dan pembayaran (`SaleTest`), serta krat, stok, dan penyesuaian (`StockTest`).
 Setelah menarik perubahan, jalankan `php artisan migrate` untuk upgrade database lama (data tetap, akun lama otomatis jadi Owner).
