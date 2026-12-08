@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Finance\ExpenseController;
+use App\Http\Controllers\Finance\ReportController;
 use App\Http\Controllers\Master\CustomerController;
 use App\Http\Controllers\Master\ProductController;
 use App\Http\Controllers\Master\SupplierController;
@@ -98,6 +99,12 @@ Route::middleware('auth')->group(function () {
         Route::get('{id}/ubah', [ExpenseController::class, 'edit'])->name('edit')->whereNumber('id')->middleware('can:expenses.manage');
         Route::post('{id}/ubah', [ExpenseController::class, 'update'])->name('update')->whereNumber('id')->middleware('can:expenses.manage');
         Route::post('{id}/batal', [ExpenseController::class, 'void'])->name('void')->whereNumber('id')->middleware('can:expenses.manage');
+    });
+
+    Route::prefix('laporan')->name('reports.')->middleware('can:reports.view')->group(function () {
+        Route::get('/', [ReportController::class, 'index'])->name('index');
+        Route::get('cetak', [ReportController::class, 'print'])->name('print');
+        Route::get('excel', [ReportController::class, 'export'])->name('export');
     });
 
     Route::prefix('saldo-awal')->name('opening.')->group(function () {
