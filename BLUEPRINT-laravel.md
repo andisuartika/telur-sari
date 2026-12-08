@@ -119,6 +119,7 @@ tests/Feature/TelurSariTest.php
 | `ReportService::summary($from, $to)` | Omzet, HPP, laba, arus kas |
 | `ReportService::periods($from, $to, $group)` | Angka yang sama per hari/bulan |
 | `ExpenseService::record/update/void` | Pengeluaran (dibatalkan, bukan dihapus) |
+| `ReceiptService::sale($sale, $paper)` / `payment($payment, $paper)` | Struk thermal 58/80 mm (`ThermalReceipt`: teks, ESC/POS, tautan RawBT) |
 
 ## 8. Yang belum dikerjakan
 
@@ -132,9 +133,9 @@ Berikutnya:
 5. ~~Penjualan dan pembayaran~~ (selesai): `/penjualan` (daftar dengan cari, filter status/tanggal, urut; form banyak baris di modal dengan pilihan batch, jual per kemasan atau satuan, peringatan harga di bawah modal dan stok kurang, DP/lunas langsung; detail dengan laba per baris; invoice A4 siap cetak/PDF di `/penjualan/{id}/invoice` dengan identitas usaha dari `telur.business` (env `BUSINESS_*`) dan ringkasan ke WhatsApp pelanggan; batalkan dengan alasan), `/pembayaran` (daftar, terima pembayaran untuk satu nota atau melunasi nota terlama dulu, batalkan), dan halaman detail pelanggan `/master/customers/{id}` (profil, peta, piutang dan batas piutang, riwayat nota dan pembayaran). Batas piutang pelanggan hanya peringatan di form, tidak memblokir. Nota belum bisa diubah (batalkan lalu buat ulang). Krat belum ada di form penjualan: dikerjakan di tahap 6 (`SaleService` sudah menerima `$trays`).
 6. ~~Krat dan penyesuaian stok~~ (selesai): krat di form penjualan (kertas/plastik, dibawa dan diterima kembali, saldo pelanggan sebelum/sesudah, peringatan bila tertukar), `/krat` (saldo per pelanggan dan riwayat, catat krat di luar nota termasuk saldo awal krat, izin `stock.trays`), kartu krat di detail pelanggan, nota, dan invoice; `/stok` (stok per produk dan per batch: masuk, terjual, disesuaikan, sisa, nilai sisa); `/stok/kartu` (kartu stok per produk atau per batch: gerak masuk/keluar dari pembelian, saldo awal, penjualan, dan penyesuaian dengan saldo berjalan, saldo awal/akhir periode; dihitung oleh `App\Support\StockLedger`, tanpa tabel baru); `/stok/penyesuaian` (retak/pecah, busuk, selisih hitung fisik kurang/lebih, per satuan atau kemasan, pratinjau stok dan nilai kerugian). Saldo krat pelanggan tidak boleh minus (`TrayService`). Penyesuaian dan catatan krat belum bisa dibatalkan: koreksi dengan catatan kebalikannya.
 7. ~~Pengeluaran, laporan, export~~ (selesai): `/pengeluaran` (catat/ubah di modal, kategori dari `telur.expense_categories` atau ketik baru, tunai/transfer, batalkan dengan alasan; filter kategori, status, tanggal), `/laporan` (pilihan cepat hari ini/minggu/bulan/bulan lalu/tahun atau tanggal bebas, harian/bulanan; laba rugi, arus kas, posisi piutang/hutang/nilai stok, grafik, rincian per hari/bulan, per produk, per kategori pengeluaran, pelanggan teratas), export Excel `/laporan/excel` (6 sheet: ringkasan, per hari/bulan, per produk, pelanggan, nota penjualan, pengeluaran; ditulis `App\Support\XlsxWriter` tanpa paket tambahan) dan versi cetak A4 `/laporan/cetak` (simpan sebagai PDF dari dialog cetak browser). Migrasi `2026_12_13_000001_add_void_to_expenses` menambah `method`, `voided_at`, `void_reason`.
-8. Cetak nota thermal (opsional), diuji dengan HP dan printer milik owner.
+8. ~~Cetak nota thermal~~ (selesai): struk nota `/penjualan/{id}/struk` dan kwitansi pembayaran `/pembayaran/{id}/struk`, kertas 58 atau 80 mm (bawaan env `RECEIPT_PAPER`, pilihan terakhir diingat per perangkat). Cetak lewat dialog cetak browser atau tombol RawBT (Android + printer Bluetooth, perintah ESC/POS). Teks hanya ASCII karena printer murah tidak kenal huruf lain. Masih perlu diuji dengan HP dan printer milik owner.
 
-Controller, route, dan FormRequest sudah ada untuk semua modul (tahap 1–7).
+Controller, route, dan FormRequest sudah ada untuk semua modul (tahap 1–8).
 
 Catatan krat: pelacakan krat (kertas/plastik) masih spesifik telur (`TrayType`) dan tidak terikat produk. Kalau nanti produk non-telur perlu wadah yang dipinjamkan, jadikan pengaturan per produk.
 
@@ -144,5 +145,5 @@ Lihat `README.md`.
 
 ## 10. Status tes
 
-192 tes lulus (`php artisan test`): alur utama (`TelurSariTest`), login, dashboard, master, produk non-telur, RBAC, master satuan, tabel data, supplier, pelanggan, dropdown pilihan, pembelian dan saldo awal, penjualan dan pembayaran (`SaleTest`), krat, stok, dan penyesuaian (`StockTest`), serta pengeluaran dan laporan (`ReportTest`).
+198 tes lulus (`php artisan test`): alur utama (`TelurSariTest`), login, dashboard, master, produk non-telur, RBAC, master satuan, tabel data, supplier, pelanggan, dropdown pilihan, pembelian dan saldo awal, penjualan dan pembayaran (`SaleTest`), krat, stok, dan penyesuaian (`StockTest`), pengeluaran dan laporan (`ReportTest`), serta struk thermal (`ReceiptTest`).
 Setelah menarik perubahan, jalankan `php artisan migrate` untuk upgrade database lama (data tetap, akun lama otomatis jadi Owner).
