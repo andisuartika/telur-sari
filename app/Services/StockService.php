@@ -63,6 +63,10 @@ class StockService
                 throw new BusinessRuleException('Batch ini dari pembelian yang sudah dibatalkan.');
             }
 
+            if ($date < $batch->received_at->toDateString()) {
+                throw new BusinessRuleException('Tanggal penyesuaian sebelum batch ini masuk ('.$batch->received_at->format('d/m/Y').').');
+            }
+
             if ($qty < 0) {
                 $cost = -$this->take($batch, -$qty);
             } else {
