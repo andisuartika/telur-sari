@@ -44,6 +44,13 @@
         @can('payments.create')
             <a href="{{ route('payments.create', ['customer_id' => $customer->id]) }}" data-modal-url="{{ route('payments.create', ['customer_id' => $customer->id, 'return_to' => '/master/customers/'.$customer->id]) }}" class="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"><i class="ri-hand-coin-line text-lg"></i>Terima pembayaran</a>
         @endcan
+        @can('payments.remind')
+            @if ($reminder['url'])
+                <a href="{{ $reminder['url'] }}" target="_blank" rel="noopener" data-remind="{{ route('receivables.remind', $customer->id) }}"
+                   title="{{ $reminder['last'] ? 'Terakhir diingatkan '.$reminder['last']->created_at->diffForHumans() : 'Belum pernah diingatkan' }}"
+                   class="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-50"><i class="ri-whatsapp-line text-lg"></i>Ingatkan tagihan</a>
+            @endif
+        @endcan
         @can('sales.create')
             @if ($customer->is_active)
                 <a href="{{ route('sales.create', ['customer_id' => $customer->id]) }}" data-modal-url="{{ route('sales.create', ['customer_id' => $customer->id]) }}" class="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold bg-primary hover:bg-primary-700 text-white"><i class="ri-add-line text-lg"></i>Buat penjualan</a>

@@ -7,6 +7,7 @@ use App\Enums\TrayType;
 use App\Http\Requests\Master\CustomerRequest;
 use App\Models\Customer;
 use App\Support\Format;
+use App\Support\Receivables;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -61,7 +62,13 @@ class CustomerController extends MasterController
             'recent' => $customer->trayMovements()->with('sale')->orderByDesc('moved_at')->orderByDesc('id')->limit(5)->get(),
         ];
 
-        return view('master.customers.show', compact('customer', 'stats', 'sales', 'payments', 'trays'));
+        $open = $customer->sales()->open()->orderBy('due_at')->orderBy('sold_at')->get();
+        $reminder = [
+            'url' => $open->isNotEmpty() ? Receivables::whatsappUrl($customer, $open) : null,
+            'last' => $customer->reminders()->with('user')->latest('created_at')->latest('id')->first(),
+        ];
+
+        return view('master.customers.show', compact('customer', 'stats', 'sales', 'payments', 'trays', 'reminder'));
     }
 
     protected function fields(): array

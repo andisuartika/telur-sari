@@ -223,4 +223,20 @@
     }
 
     syncSelection();
+
+    /* ---------- Pengingat tagihan: WhatsApp dibuka langsung oleh tautan, server hanya mencatat ---------- */
+    document.addEventListener('click', (e) => {
+        const link = e.target.closest('a[data-remind]');
+        if (!link) return;
+
+        const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
+        fetch(link.dataset.remind, {
+            method: 'POST',
+            keepalive: true,
+            headers: { ...xhr, Accept: 'application/json', 'X-CSRF-TOKEN': token },
+        })
+            .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+            .then(({ ok, data }) => window.toast?.(ok ? 'success' : 'error', ok ? 'Pengingat dicatat. Kirim pesannya di WhatsApp.' : data.message))
+            .catch(() => {});
+    });
 })();

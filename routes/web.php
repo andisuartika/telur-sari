@@ -12,6 +12,7 @@ use App\Http\Controllers\Purchases\OpeningBalanceController;
 use App\Http\Controllers\Purchases\PurchaseController;
 use App\Http\Controllers\Sales\PaymentController;
 use App\Http\Controllers\Sales\ReceiptController;
+use App\Http\Controllers\Sales\ReceivableController;
 use App\Http\Controllers\Sales\SaleController;
 use App\Http\Controllers\Settings\RoleController;
 use App\Http\Controllers\Settings\UserController;
@@ -81,6 +82,11 @@ Route::middleware('auth')->group(function () {
         Route::get('tagihan/{customerId}', [PaymentController::class, 'invoices'])->name('invoices')->whereNumber('customerId')->middleware('can:payments.create');
         Route::get('{id}/struk', [ReceiptController::class, 'payment'])->name('receipt')->whereNumber('id')->middleware('can:payments.view');
         Route::post('{id}/batal', [PaymentController::class, 'void'])->name('void')->whereNumber('id')->middleware('can:payments.void');
+    });
+
+    Route::prefix('tagihan')->name('receivables.')->group(function () {
+        Route::get('/', [ReceivableController::class, 'index'])->name('index')->middleware('can:payments.view');
+        Route::post('{customerId}/ingatkan', [ReceivableController::class, 'remind'])->name('remind')->whereNumber('customerId')->middleware('can:payments.remind');
     });
 
     Route::prefix('stok')->name('stock.')->group(function () {
