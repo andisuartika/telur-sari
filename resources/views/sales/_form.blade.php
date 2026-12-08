@@ -26,7 +26,7 @@
                     <option value="">Pilih pelanggan...</option>
                     @foreach ($customers as $c)
                         <option value="{{ $c->id }}" @selected((string) $chosenCustomer === (string) $c->id)
-                            data-term-days="{{ $c->payment_term_days }}" data-limit="{{ $c->credit_limit }}" data-outstanding="{{ (int) $c->open_total - (int) $c->open_paid }}">{{ $c->name }}</option>
+                            data-term-days="{{ $c->payment_term_days }}" data-limit="{{ $c->credit_limit }}" data-outstanding="{{ (int) $c->open_total - (int) $c->open_paid }}" data-tray-paper="{{ (int) $c->paper_trays }}" data-tray-plastic="{{ (int) $c->plastic_trays }}">{{ $c->name }}</option>
                     @endforeach
                 </select>
                 <p data-error-for="customer_id" class="mt-2 text-sm text-rose-600 empty:hidden">{{ $errors->first('customer_id') }}</p>
@@ -67,6 +67,8 @@
                 @include('sales._line', ['i' => '__i__', 'line' => [], 'removable' => true])
             </template>
         </div>
+
+        @include('sales._trays')
 
         <div class="rounded-xl bg-gray-50/70 border border-gray-100 p-5 grid md:grid-cols-3 gap-5">
             <div class="md:col-span-3 flex items-center justify-between">

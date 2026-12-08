@@ -18,6 +18,7 @@ class SaleService
     public function __construct(
         private StockService $stock,
         private PaymentService $payments,
+        private TrayService $trays,
     ) {}
 
     /**
@@ -88,18 +89,7 @@ class SaleService
             $sale->refresh()->refreshPayment();
 
             foreach ($trays as $tray) {
-                if (($tray['qty_out'] ?? 0) === 0 && ($tray['qty_in'] ?? 0) === 0) {
-                    continue;
-                }
-
-                TrayMovement::create([
-                    'customer_id' => $sale->customer_id,
-                    'sale_id' => $sale->id,
-                    'moved_at' => $header['sold_at'],
-                    'tray_type' => $tray['type'],
-                    'qty_out' => $tray['qty_out'] ?? 0,
-                    'qty_in' => $tray['qty_in'] ?? 0,
-                ]);
+                $this->trays->record($sale->customer_id, $tray['type'], $tray['qty_out'] ?? 0, $tray['qty_in'] ?? 0, $header['sold_at'], null, $sale->id);
             }
 
             return $sale->refresh();

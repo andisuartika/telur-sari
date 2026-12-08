@@ -37,6 +37,11 @@ class Sale extends Model
     }
 
     /** Nota yang masih punya tagihan. */
+    public function trayMovements(): HasMany
+    {
+        return $this->hasMany(TrayMovement::class);
+    }
+
     public function scopeOpen(Builder $query): void
     {
         $query->whereIn('status', [SaleStatus::Unpaid->value, SaleStatus::Partial->value]);

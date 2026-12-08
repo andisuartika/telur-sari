@@ -27,7 +27,12 @@ class Menu
             ]],
             ['label' => 'Penjualan', 'icon' => 'ri-shopping-cart-line', 'permission' => 'sales.view', 'route' => 'sales.index'],
             ['label' => 'Pembayaran', 'icon' => 'ri-money-dollar-circle-line', 'permission' => 'payments.view', 'route' => 'payments.index'],
-            ['label' => 'Stok & Krat', 'icon' => 'ri-archive-line', 'permission' => 'stock.view', 'route' => 'stock.index'],
+            ['label' => 'Stok & Krat', 'icon' => 'ri-archive-line', 'children' => [
+                ['label' => 'Stok per batch', 'permission' => 'stock.view', 'route' => 'stock.index'],
+                ['label' => 'Kartu stok', 'permission' => 'stock.view', 'route' => 'stock.card'],
+                ['label' => 'Penyesuaian stok', 'permission' => 'stock.view', 'route' => 'stock.adjustments.index'],
+                ['label' => 'Krat', 'permission' => 'stock.view', 'route' => 'trays.index'],
+            ]],
             ['label' => 'Pengeluaran', 'icon' => 'ri-wallet-3-line', 'permission' => 'expenses.view', 'route' => 'expenses.index'],
             ['label' => 'Laporan', 'icon' => 'ri-bar-chart-box-line', 'permission' => 'reports.view', 'route' => 'reports.index'],
             ['label' => 'Pengaturan', 'icon' => 'ri-settings-3-line', 'children' => [

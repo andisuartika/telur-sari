@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Master;
 
 use App\Enums\SaleStatus;
+use App\Enums\TrayType;
 use App\Http\Requests\Master\CustomerRequest;
 use App\Models\Customer;
 use App\Support\Format;
@@ -54,8 +55,13 @@ class CustomerController extends MasterController
 
         $sales = $customer->sales()->with('items.product')->orderByDesc('sold_at')->orderByDesc('id')->paginate(10);
         $payments = $customer->payments()->with('allocations.sale')->orderByDesc('paid_at')->orderByDesc('id')->limit(10)->get();
+        $trays = [
+            'paper' => $customer->trayBalance(TrayType::Paper),
+            'plastic' => $customer->trayBalance(TrayType::Plastic),
+            'recent' => $customer->trayMovements()->with('sale')->orderByDesc('moved_at')->orderByDesc('id')->limit(5)->get(),
+        ];
 
-        return view('master.customers.show', compact('customer', 'stats', 'sales', 'payments'));
+        return view('master.customers.show', compact('customer', 'stats', 'sales', 'payments', 'trays'));
     }
 
     protected function fields(): array

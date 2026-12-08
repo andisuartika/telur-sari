@@ -21,6 +21,7 @@
         window.initPurchaseLines?.(body);
         window.initSaleForm?.(body);
         window.initPaymentForm?.(body);
+        window.initStockForms?.(body);
         body.querySelector('input:not([type=hidden]):not([type=checkbox]), select, textarea')?.focus();
     }
 

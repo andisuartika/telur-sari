@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\TrayType;
 use App\Models\Concerns\HasContactInfo;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -40,6 +41,15 @@ class Customer extends Model
     public function outstanding(): int
     {
         return (int) $this->sales()->open()->sum('total') - (int) $this->sales()->open()->sum('paid_amount');
+    }
+
+    /** Tambahkan kolom paper_trays dan plastic_trays (saldo krat di pelanggan). */
+    public function scopeWithTrayBalances(Builder $query): void
+    {
+        $query->addSelect([
+            'paper_trays' => TrayMovement::balanceQuery(TrayType::Paper),
+            'plastic_trays' => TrayMovement::balanceQuery(TrayType::Plastic),
+        ]);
     }
 
     /** Krat yang masih ada di pelanggan. */

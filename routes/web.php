@@ -12,6 +12,9 @@ use App\Http\Controllers\Sales\PaymentController;
 use App\Http\Controllers\Sales\SaleController;
 use App\Http\Controllers\Settings\RoleController;
 use App\Http\Controllers\Settings\UserController;
+use App\Http\Controllers\Stock\AdjustmentController;
+use App\Http\Controllers\Stock\StockController;
+use App\Http\Controllers\Stock\TrayController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -71,6 +74,20 @@ Route::middleware('auth')->group(function () {
         Route::post('/', [PaymentController::class, 'store'])->name('store')->middleware('can:payments.create');
         Route::get('tagihan/{customerId}', [PaymentController::class, 'invoices'])->name('invoices')->whereNumber('customerId')->middleware('can:payments.create');
         Route::post('{id}/batal', [PaymentController::class, 'void'])->name('void')->whereNumber('id')->middleware('can:payments.void');
+    });
+
+    Route::prefix('stok')->name('stock.')->group(function () {
+        Route::get('/', [StockController::class, 'index'])->name('index')->middleware('can:stock.view');
+        Route::get('kartu', [StockController::class, 'card'])->name('card')->middleware('can:stock.view');
+        Route::get('penyesuaian', [AdjustmentController::class, 'index'])->name('adjustments.index')->middleware('can:stock.view');
+        Route::get('penyesuaian/baru', [AdjustmentController::class, 'create'])->name('adjustments.create')->middleware('can:stock.adjust');
+        Route::post('penyesuaian', [AdjustmentController::class, 'store'])->name('adjustments.store')->middleware('can:stock.adjust');
+    });
+
+    Route::prefix('krat')->name('trays.')->group(function () {
+        Route::get('/', [TrayController::class, 'index'])->name('index')->middleware('can:stock.view');
+        Route::get('baru', [TrayController::class, 'create'])->name('create')->middleware('can:stock.trays');
+        Route::post('/', [TrayController::class, 'store'])->name('store')->middleware('can:stock.trays');
     });
 
     Route::prefix('saldo-awal')->name('opening.')->group(function () {

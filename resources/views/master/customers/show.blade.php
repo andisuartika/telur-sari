@@ -160,8 +160,50 @@
     </div>
     </div>
 
-    {{-- Samping: profil dan lokasi --}}
+    {{-- Samping: krat, profil, dan lokasi --}}
     <div class="space-y-6">
+        <div class="{{ $card }} p-6">
+            <div class="flex items-center justify-between gap-3 mb-4">
+                <h6 class="font-bold text-lg m-0">Krat di pelanggan</h6>
+                @can('stock.trays')
+                    <a href="{{ route('trays.create', ['customer_id' => $customer->id]) }}" data-modal-url="{{ route('trays.create', ['customer_id' => $customer->id, 'return_to' => '/master/customers/'.$customer->id]) }}" class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold bg-indigo-50 text-primary hover:bg-indigo-100"><i class="ri-add-line"></i>Catat krat</a>
+                @endcan
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                @foreach ([['Kertas', $trays['paper'], 'bg-amber-50 text-amber-600'], ['Plastik', $trays['plastic'], 'bg-sky-50 text-sky-600']] as [$label, $qty, $tone])
+                    <div class="rounded-xl border border-gray-100 p-4 flex items-center gap-3">
+                        <span class="size-10 rounded-lg inline-flex items-center justify-center text-xl {{ $tone }}"><i class="ri-inbox-archive-line"></i></span>
+                        <div>
+                            <p class="text-xs text-slate-400 m-0">{{ $label }}</p>
+                            <p class="text-xl font-bold m-0">{{ number_format($qty, 0, ',', '.') }}</p>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+            @if ($trays['recent']->isNotEmpty())
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400 mt-5 mb-2">Gerak terakhir</p>
+                <ul class="divide-y divide-gray-100 text-sm m-0 p-0 list-none">
+                    @foreach ($trays['recent'] as $m)
+                        <li class="py-2 flex items-center justify-between gap-3">
+                            <span class="min-w-0">
+                                <span class="font-semibold">{{ $m->tray_type === \App\Enums\TrayType::Paper ? 'Kertas' : 'Plastik' }}</span>
+                                <span class="block text-xs text-slate-400 truncate">{{ $m->moved_at->format('d/m/Y') }} · {{ $m->sale ? $m->sale->number : ($m->note ?: 'Dicatat manual') }}</span>
+                            </span>
+                            <span class="whitespace-nowrap text-end text-xs">
+                                @if ($m->qty_out)<span class="text-rose-600 font-semibold">+{{ $m->qty_out }} keluar</span>@endif
+                                @if ($m->qty_in)<span class="text-emerald-600 font-semibold ms-1">−{{ $m->qty_in }} kembali</span>@endif
+                            </span>
+                        </li>
+                    @endforeach
+                </ul>
+                @can('stock.view')
+                    <a href="{{ route('trays.index', ['tab' => 'riwayat', 'q' => $customer->name]) }}" class="mt-3 inline-block text-sm font-semibold text-primary hover:underline">Semua riwayat krat</a>
+                @endcan
+            @else
+                <p class="text-sm text-slate-400 mt-4 mb-0">Belum ada catatan krat.</p>
+            @endif
+        </div>
+
         <div class="{{ $card }} p-6">
             <h6 class="font-bold text-lg mb-4">Profil</h6>
             <dl class="space-y-4 text-sm m-0">

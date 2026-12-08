@@ -123,6 +123,8 @@
             dueField.classList.toggle('hidden', remaining <= 0);
             form.querySelector('[data-sale-status]').textContent = total === 0 ? '' : remaining === 0 ? 'Nota akan langsung lunas.' : paid > 0 ? 'Nota dibayar sebagian (DP), sisanya jadi tagihan.' : 'Belum ada pembayaran, seluruhnya jadi tagihan.';
 
+            recalcTrays();
+
             // Info dan peringatan batas piutang pelanggan.
             const opt = customer.selectedOptions[0];
             const info = form.querySelector('[data-credit-info]');
@@ -138,6 +140,48 @@
                 info.textContent = '';
                 warn.textContent = '';
             }
+        }
+
+        // Krat: saldo di pelanggan sebelum dan sesudah nota, cegah keluar/kembali tertukar.
+        function recalcTrays() {
+            const box = form.querySelector('[data-trays]');
+            if (!box) return;
+            const opt = customer.selectedOptions[0];
+            const chosen = opt && opt.value;
+
+            const packs = [...form.querySelectorAll('[data-line]')].reduce((sum, line) => {
+                const b = batchOf(line);
+                return b && b.perPack > 1 && unitOf(line) === 'pack' ? sum + int(line.querySelector('[data-line-qty-input]')) : sum;
+            }, 0);
+            box.querySelector('[data-tray-packs]').textContent = packs > 0 ? `Nota ini ${fmt(packs)} kemasan` : '';
+
+            box.querySelectorAll('[data-tray-row]').forEach((row) => {
+                const type = row.dataset.trayRow;
+                const out = int(row.querySelector('[data-tray-out]'));
+                const back = int(row.querySelector('[data-tray-in]'));
+                const info = row.querySelector('[data-tray-info]');
+                const warn = row.querySelector('[data-tray-warn]');
+                const msgs = [];
+
+                if (!chosen) {
+                    info.textContent = 'Pilih pelanggan untuk melihat krat yang ada padanya.';
+                    warn.textContent = '';
+                    return;
+                }
+
+                const before = parseInt(opt.dataset[type === 'paper' ? 'trayPaper' : 'trayPlastic'], 10) || 0;
+                const after = before + out - back;
+                info.innerHTML = `Di pelanggan sekarang <strong class="text-slate-700">${fmt(before)}</strong>`
+                    + (out || back ? ` → setelah nota <strong class="${after < 0 ? 'text-rose-600' : 'text-slate-700'}">${fmt(after)}</strong>` : '');
+
+                if (after < 0) {
+                    msgs.push(`Yang kembali (${fmt(back)}) lebih banyak dari yang ada di pelanggan (${fmt(before + out)}). Mungkin keluar dan kembali tertukar.`);
+                } else if (type === 'plastic' && (out || back) && out !== back) {
+                    msgs.push('Plastik biasanya ditukar sama banyak. Pastikan kolom keluar dan kembali tidak tertukar.');
+                }
+                warn.textContent = msgs.join(' ');
+                warn.className = 'mt-2 mb-0 rounded-lg px-3 py-2 text-sm empty:hidden ' + (after < 0 ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700');
+            });
         }
 
         function suggestDue() {

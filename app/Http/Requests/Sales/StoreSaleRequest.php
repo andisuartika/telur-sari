@@ -37,6 +37,9 @@ class StoreSaleRequest extends FormRequest
             'lines.*.unit' => ['required', Rule::in(['pack', 'base'])],
             'lines.*.quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
             'lines.*.unit_price' => ['required', 'integer', 'min:0', 'max:1000000000'],
+            'trays' => ['nullable', 'array'],
+            'trays.*.out' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'trays.*.in' => ['nullable', 'integer', 'min:0', 'max:100000'],
         ];
     }
 
@@ -46,6 +49,8 @@ class StoreSaleRequest extends FormRequest
             'customer_id' => 'pelanggan', 'sold_at' => 'tanggal', 'due_at' => 'jatuh tempo', 'note' => 'catatan',
             'paid_amount' => 'jumlah dibayar', 'payment_method' => 'cara bayar', 'lines' => 'barang',
             'lines.*.batch_id' => 'batch', 'lines.*.unit' => 'satuan', 'lines.*.quantity' => 'jumlah', 'lines.*.unit_price' => 'harga jual',
+            'trays.paper.out' => 'krat kertas keluar', 'trays.paper.in' => 'krat kertas kembali',
+            'trays.plastic.out' => 'krat plastik keluar', 'trays.plastic.in' => 'krat plastik kembali',
         ];
     }
 

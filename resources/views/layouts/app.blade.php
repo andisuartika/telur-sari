@@ -39,6 +39,7 @@
     <script src="{{ asset('assets/js/purchase-form.js') }}?v={{ filemtime(public_path('assets/js/purchase-form.js')) }}"></script>
     <script src="{{ asset('assets/js/sale-form.js') }}?v={{ filemtime(public_path('assets/js/sale-form.js')) }}"></script>
     <script src="{{ asset('assets/js/payment-form.js') }}?v={{ filemtime(public_path('assets/js/payment-form.js')) }}"></script>
+    <script src="{{ asset('assets/js/stock-form.js') }}?v={{ filemtime(public_path('assets/js/stock-form.js')) }}"></script>
     <script src="{{ asset('assets/js/table.js') }}?v={{ filemtime(public_path('assets/js/table.js')) }}"></script>
 @endpush
 @endsection

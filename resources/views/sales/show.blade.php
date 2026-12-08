@@ -232,12 +232,33 @@
             </dl>
         </div>
 
+        @if ($sale->trayMovements->isNotEmpty())
+            <div class="{{ $card }} p-6">
+                <h6 class="font-bold text-lg mb-4">Krat</h6>
+                <div class="space-y-3 text-sm">
+                    @foreach ($sale->trayMovements as $m)
+                        <div class="flex items-center justify-between gap-3">
+                            <span class="inline-flex items-center gap-2 font-semibold">
+                                <span class="size-9 rounded-lg inline-flex items-center justify-center text-lg {{ $m->tray_type === \App\Enums\TrayType::Paper ? 'bg-amber-50 text-amber-600' : 'bg-sky-50 text-sky-600' }}"><i class="ri-inbox-archive-line"></i></span>
+                                {{ $m->tray_type->label() }}
+                            </span>
+                            <span class="text-end">
+                                @if ($m->qty_out)<span class="block"><i class="ri-arrow-right-up-line text-rose-500"></i> keluar <strong>{{ number_format($m->qty_out, 0, ',', '.') }}</strong></span>@endif
+                                @if ($m->qty_in)<span class="block"><i class="ri-arrow-left-down-line text-emerald-600"></i> kembali <strong>{{ number_format($m->qty_in, 0, ',', '.') }}</strong></span>@endif
+                            </span>
+                        </div>
+                    @endforeach
+                </div>
+                <a href="{{ route('master.customers.show', $customer->id) }}" class="mt-4 block text-sm font-semibold text-primary hover:underline">Lihat saldo krat pelanggan</a>
+            </div>
+        @endif
+
         @can('sales.void')
             @unless ($voided)
                 <div class="rounded-xl bg-white border border-rose-100 shadow-sm p-6">
                     <h6 class="font-bold text-lg mb-1 text-rose-600">Batalkan nota</h6>
                     @if (! $hasPayments)
-                        <p class="text-slate-500 text-sm">Nota dibatalkan, bukan dihapus: riwayatnya tetap ada dan stok barang dikembalikan ke batch asalnya.</p>
+                        <p class="text-slate-500 text-sm">Nota dibatalkan, bukan dihapus: riwayatnya tetap ada, stok barang dikembalikan ke batch asalnya, dan catatan krat nota ini dihapus.</p>
                         <form method="POST" action="{{ route('sales.void', $sale->id) }}" data-confirm="Batalkan nota ini? Stok barang akan dikembalikan." data-confirm-label="Batalkan nota" class="space-y-3">
                             @csrf
                             <div>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Sales;
 use App\Enums\PaymentMethod;
 use App\Enums\SaleStatus;
 use App\Enums\SaleUnit;
+use App\Enums\TrayType;
 use App\Exceptions\BusinessRuleException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Sales\StoreSaleRequest;
@@ -87,11 +88,18 @@ class SaleController extends Controller
         $paid = (int) ($data['paid_amount'] ?? 0);
         $payment = $paid > 0 ? ['amount' => $paid, 'method' => PaymentMethod::from($data['payment_method'])] : null;
 
+        $trays = array_map(fn (TrayType $type) => [
+            'type' => $type,
+            'qty_out' => (int) ($data['trays'][$type->value]['out'] ?? 0),
+            'qty_in' => (int) ($data['trays'][$type->value]['in'] ?? 0),
+        ], TrayType::cases());
+
         try {
             $sale = $this->sales->record(
                 ['customer_id' => $customer->id, 'sold_at' => $data['sold_at'], 'due_at' => $due, 'note' => $data['note'] ?? null],
                 $lines,
                 $payment,
+                $trays,
             );
         } catch (BusinessRuleException $e) {
             return $request->expectsJson()
@@ -107,7 +115,7 @@ class SaleController extends Controller
 
     public function show(int $id): View
     {
-        $sale = Sale::with(['customer', 'items.product', 'items.batch.purchase.supplier', 'allocations.payment'])->findOrFail($id);
+        $sale = Sale::with(['customer', 'items.product', 'items.batch.purchase.supplier', 'allocations.payment', 'trayMovements'])->findOrFail($id);
 
         $cost = (int) $sale->items->sum('cost');
         $profit = $sale->total - $cost;
@@ -118,7 +126,7 @@ class SaleController extends Controller
     /** Invoice siap cetak (A4) untuk diberikan ke pelanggan. Tanpa modal dan laba. */
     public function invoice(int $id): View
     {
-        $sale = Sale::with(['customer', 'items.product', 'allocations.payment'])->findOrFail($id);
+        $sale = Sale::with(['customer', 'items.product', 'allocations.payment', 'trayMovements'])->findOrFail($id);
 
         return view('sales.invoice', ['sale' => $sale, 'business' => config('telur.business')]);
     }
@@ -140,6 +148,7 @@ class SaleController extends Controller
         $customers = Customer::where('is_active', true)->orderBy('name')
             ->withSum(['sales as open_total' => fn ($q) => $q->open()], 'total')
             ->withSum(['sales as open_paid' => fn ($q) => $q->open()], 'paid_amount')
+            ->withTrayBalances()
             ->get();
 
         // Batch yang masih punya stok, produk berurutan nama lalu yang paling lama masuk dulu.

@@ -139,6 +139,17 @@
                         @endforeach
                     </table>
                 @endif
+                @if ($sale->trayMovements->isNotEmpty())
+                    <p class="text-xs font-bold uppercase tracking-wider text-slate-400 m-0 {{ $payments->isNotEmpty() ? 'mt-4' : '' }} mb-1">Krat</p>
+                    <table class="text-sm">
+                        @foreach ($sale->trayMovements as $m)
+                            <tr>
+                                <td class="pe-4 py-0.5 text-slate-500">{{ $m->tray_type->label() }}</td>
+                                <td class="py-0.5">{{ collect([$m->qty_out ? 'dibawa '.$m->qty_out : null, $m->qty_in ? 'kembali '.$m->qty_in : null])->filter()->implode(', ') }}</td>
+                            </tr>
+                        @endforeach
+                    </table>
+                @endif
                 @if ($sale->note)
                     <p class="text-xs font-bold uppercase tracking-wider text-slate-400 m-0 mt-4 mb-1">Catatan</p>
                     <p class="m-0">{{ $sale->note }}</p>
