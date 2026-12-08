@@ -60,15 +60,28 @@
         if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
     });
 
+    /* Error per kolom tampil di bawah kolomnya; pesan umum muncul sebagai toast di pojok kanan. */
     function showErrors(form, errors, message) {
         form.querySelectorAll('[data-error-for]').forEach((el) => (el.textContent = ''));
         const top = form.querySelector('[data-form-error]');
-        if (top) top.textContent = message || '';
+        if (top) top.textContent = '';
 
+        let general = message || '';
+        let marked = 0;
         for (const [key, msgs] of Object.entries(errors || {})) {
             const target = form.querySelector(`[data-error-for="${key}"]`) || form.querySelector(`[data-error-for="${key.split('.')[0]}"]`);
-            if (target) target.textContent = msgs[0];
-            else if (top && !top.textContent) top.textContent = msgs[0];
+            if (target) {
+                target.textContent = msgs[0];
+                marked++;
+            } else if (!general) {
+                general = msgs[0];
+            }
+        }
+
+        if (!general && marked) general = 'Periksa lagi isian yang ditandai merah.';
+        if (general) {
+            if (window.toast) window.toast(marked && general.startsWith('Periksa') ? 'warning' : 'error', general);
+            else if (top) top.textContent = general;
         }
 
         form.querySelector('[data-error-for]:not(:empty), [data-form-error]:not(:empty)')?.scrollIntoView({ block: 'center', behavior: 'smooth' });

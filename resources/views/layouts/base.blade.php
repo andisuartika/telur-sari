@@ -12,12 +12,21 @@
         <link href="{{ asset('assets/libs/simplebar/simplebar.min.css') }}" rel="stylesheet">
         <link href="{{ asset('assets/libs/remixicon/fonts/remixicon.css') }}" rel="stylesheet">
         <link rel="stylesheet" href="{{ asset('assets/css/tailwind.css') }}?v={{ filemtime(public_path('assets/css/tailwind.css')) }}">
-        @vite('resources/css/app.css')
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
         @stack('styles')
     </head>
 
     <body class="font-nunito text-base text-slate-900 bg-white">
         @yield('body')
+
+        @php
+            $flashMessages = collect(['success' => 'success', 'status' => 'success', 'error' => 'error', 'warning' => 'warning', 'info' => 'info'])
+                ->filter(fn ($icon, $key) => is_string(session($key)) && session($key) !== '')
+                ->map(fn ($icon, $key) => [$icon, session($key)])->values();
+        @endphp
+        @if ($flashMessages->isNotEmpty())
+            <script type="application/json" id="flash-messages">@json($flashMessages)</script>
+        @endif
 
         <script src="{{ asset('assets/libs/simplebar/simplebar.min.js') }}"></script>
         <script src="{{ asset('assets/js/plugins.init.js') }}?v={{ filemtime(public_path('assets/js/plugins.init.js')) }}"></script>

@@ -7,3 +7,19 @@
 @source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';
 @source '../../public/assets/js/*.js';
+
+/* Notifikasi pojok kanan (SweetAlert2 toast): kecil dan senada dengan tema. */
+.swal2-container.swal2-top-end { padding: 1rem; }
+.swal2-popup.ts-toast {
+    font-family: 'Nunito', sans-serif;
+    width: auto;
+    max-width: 360px;
+    padding: 0.625rem 0.875rem;
+    border-radius: 0.75rem;
+    border: 1px solid #e5e7eb;
+    box-shadow: 0 10px 25px -10px rgb(15 23 42 / 0.25);
+}
+.swal2-popup.ts-toast .swal2-title { font-size: 0.875rem; font-weight: 600; color: #334155; margin: 0 0.25rem; line-height: 1.4; }
+.swal2-popup.ts-toast .swal2-icon { margin: 0 0.5rem 0 0; }
+.swal2-popup.ts-toast .swal2-close { font-size: 1.25rem; color: #94a3b8; }
+.swal2-popup.ts-toast .swal2-timer-progress-bar { background: rgb(79 70 229 / 0.35); }

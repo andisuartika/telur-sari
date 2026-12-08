@@ -13,13 +13,6 @@
                     <h5 class="text-lg font-semibold">@yield('heading', View::yieldContent('title'))</h5>
                 @endif
 
-                @if (session('success'))
-                    <div class="mt-4 rounded-md bg-green-50 text-green-700 px-4 py-3">{{ session('success') }}</div>
-                @endif
-                @if (session('error'))
-                    <div class="mt-4 rounded-md bg-red-50 text-red-700 px-4 py-3">{{ session('error') }}</div>
-                @endif
-
                 <div class="mt-6">
                     @yield('content')
                 </div>
