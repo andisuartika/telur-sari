@@ -26,4 +26,15 @@ class ToastTest extends TestCase
         $this->flushSession();
         $this->get('/penjualan')->assertDontSee('id="flash-messages"', false);
     }
+
+    public function test_pesan_validasi_berbahasa_indonesia(): void
+    {
+        $this->seed();
+        $this->actingAs(User::factory()->owner()->create());
+
+        $this->postJson('/pengeluaran', ['spent_at' => now()->toDateString()], ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.amount.0', 'Jumlah wajib diisi.')
+            ->assertJsonPath('errors.category.0', 'Kategori wajib diisi.');
+    }
 }
