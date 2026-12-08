@@ -39,6 +39,7 @@
     <div class="flex flex-wrap gap-2">
         <a href="{{ route('sales.index') }}" class="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold bg-white border border-gray-200 text-slate-600 hover:bg-gray-50"><i class="ri-arrow-left-line"></i>Kembali</a>
         <a href="{{ route('sales.invoice', $sale->id) }}" target="_blank" class="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold bg-white border border-gray-200 text-slate-600 hover:bg-gray-50"><i class="ri-file-text-line"></i>Invoice</a>
+        <a href="{{ route('sales.receipt', $sale->id) }}" target="_blank" class="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold bg-white border border-gray-200 text-slate-600 hover:bg-gray-50"><i class="ri-receipt-line"></i>Struk</a>
         @if (! $voided && $sale->remaining() > 0)
             @can('payments.create')
                 <a href="{{ route('payments.create', ['sale_id' => $sale->id]) }}" data-modal-url="{{ route('payments.create', ['sale_id' => $sale->id]) }}" class="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"><i class="ri-hand-coin-line text-lg"></i>Terima pembayaran</a>

@@ -99,6 +99,7 @@
                             </td>
                             <td class="py-3.5 pe-6 ps-4 text-end whitespace-nowrap">
                                 <a href="{{ route('sales.invoice', $s->id) }}" target="_blank" title="Invoice" aria-label="Invoice {{ $s->number }}" class="inline-flex items-center rounded-lg px-2 py-1.5 text-xs font-semibold bg-gray-100 text-slate-600 hover:bg-gray-200"><i class="ri-printer-line text-sm"></i></a>
+                                <a href="{{ route('sales.receipt', $s->id) }}" target="_blank" title="Struk thermal" aria-label="Struk {{ $s->number }}" class="inline-flex items-center rounded-lg px-2 py-1.5 text-xs font-semibold bg-gray-100 text-slate-600 hover:bg-gray-200"><i class="ri-receipt-line text-sm"></i></a>
                                 <a href="{{ route('sales.show', $s->id) }}" class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold bg-indigo-50 text-primary hover:bg-indigo-100"><i class="ri-eye-line"></i>Detail</a>
                             </td>
                         </tr>

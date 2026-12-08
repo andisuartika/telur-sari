@@ -91,6 +91,7 @@
                                 @endif
                             </td>
                             <td class="py-3.5 pe-6 ps-4 text-end whitespace-nowrap">
+                                <a href="{{ route('payments.receipt', $pay->id) }}" target="_blank" title="Kwitansi thermal" aria-label="Kwitansi pembayaran {{ $pay->customer->name }}" class="inline-flex items-center rounded-lg px-2 py-1.5 text-xs font-semibold bg-gray-100 text-slate-600 hover:bg-gray-200 align-middle"><i class="ri-receipt-line text-sm"></i></a>
                                 @if (! $voided)
                                     @can('payments.void')
                                         <form method="POST" action="{{ route('payments.void', $pay->id) }}" data-confirm="Batalkan pembayaran ini? Tagihan nota terkait akan dihitung ulang." data-confirm-label="Batalkan pembayaran" class="inline">
