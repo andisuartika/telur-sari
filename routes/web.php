@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Finance\ExpenseController;
 use App\Http\Controllers\Master\CustomerController;
 use App\Http\Controllers\Master\ProductController;
 use App\Http\Controllers\Master\SupplierController;
@@ -88,6 +89,15 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [TrayController::class, 'index'])->name('index')->middleware('can:stock.view');
         Route::get('baru', [TrayController::class, 'create'])->name('create')->middleware('can:stock.trays');
         Route::post('/', [TrayController::class, 'store'])->name('store')->middleware('can:stock.trays');
+    });
+
+    Route::prefix('pengeluaran')->name('expenses.')->group(function () {
+        Route::get('/', [ExpenseController::class, 'index'])->name('index')->middleware('can:expenses.view');
+        Route::get('baru', [ExpenseController::class, 'create'])->name('create')->middleware('can:expenses.manage');
+        Route::post('/', [ExpenseController::class, 'store'])->name('store')->middleware('can:expenses.manage');
+        Route::get('{id}/ubah', [ExpenseController::class, 'edit'])->name('edit')->whereNumber('id')->middleware('can:expenses.manage');
+        Route::post('{id}/ubah', [ExpenseController::class, 'update'])->name('update')->whereNumber('id')->middleware('can:expenses.manage');
+        Route::post('{id}/batal', [ExpenseController::class, 'void'])->name('void')->whereNumber('id')->middleware('can:expenses.manage');
     });
 
     Route::prefix('saldo-awal')->name('opening.')->group(function () {

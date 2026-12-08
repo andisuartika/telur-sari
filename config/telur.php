@@ -17,6 +17,9 @@ return [
     // Jenis pelanggan yang bisa dipilih di master pelanggan.
     'customer_types' => ['Umum', 'Hotel / Restoran', 'Toko / Warung', 'Pengecer', 'Konsinyasi'],
 
+    // Kategori pengeluaran bawaan. Kategori baru bisa diketik langsung di form.
+    'expense_categories' => ['Bensin / transport', 'Gaji / upah', 'Listrik / air', 'Sewa', 'Perawatan kendaraan', 'Kemasan / plastik', 'Pulsa / internet', 'Lain-lain'],
+
     // Pusat dan zoom awal peta pemilih lokasi (default: Bali) bila titik belum diisi.
     'map_center' => [(float) env('MAP_CENTER_LAT', -8.35), (float) env('MAP_CENTER_LNG', 115.1)],
     'map_zoom' => (int) env('MAP_ZOOM', 9),
