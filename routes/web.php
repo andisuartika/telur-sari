@@ -67,6 +67,8 @@ Route::middleware('auth')->group(function () {
         Route::get('baru', [SaleController::class, 'create'])->name('create')->middleware('can:sales.create');
         Route::post('/', [SaleController::class, 'store'])->name('store')->middleware('can:sales.create');
         Route::get('{id}', [SaleController::class, 'show'])->name('show')->whereNumber('id')->middleware('can:sales.view');
+        Route::get('{id}/ubah', [SaleController::class, 'edit'])->name('edit')->whereNumber('id')->middleware('can:sales.edit');
+        Route::post('{id}/ubah', [SaleController::class, 'update'])->name('update')->whereNumber('id')->middleware('can:sales.edit');
         Route::get('{id}/invoice', [SaleController::class, 'invoice'])->name('invoice')->whereNumber('id')->middleware('can:sales.view');
         Route::get('{id}/struk', [ReceiptController::class, 'sale'])->name('receipt')->whereNumber('id')->middleware('can:sales.view');
         Route::post('{id}/batal', [SaleController::class, 'void'])->name('void')->whereNumber('id')->middleware('can:sales.void');

@@ -33,12 +33,12 @@
                 <div class="grid grid-cols-2 gap-3 mt-3">
                     <div>
                         <label class="text-sm font-semibold"><i class="ri-arrow-right-up-line text-rose-500"></i> Dibawa ke pelanggan</label>
-                        <input type="text" data-thousands inputmode="numeric" name="trays[{{ $key }}][out]" data-tray-out value="{{ old("trays.$key.out") }}" placeholder="0" class="{{ $input }}">
+                        <input type="text" data-thousands inputmode="numeric" name="trays[{{ $key }}][out]" data-tray-out value="{{ old("trays.$key.out", $trayValues[$key]['out'] ?? '') }}" placeholder="0" class="{{ $input }}">
                         <p data-error-for="trays.{{ $key }}.out" class="mt-1 text-sm text-rose-600 empty:hidden">{{ $errors->first("trays.$key.out") }}</p>
                     </div>
                     <div>
                         <label class="text-sm font-semibold"><i class="ri-arrow-left-down-line text-emerald-600"></i> Diterima kembali</label>
-                        <input type="text" data-thousands inputmode="numeric" name="trays[{{ $key }}][in]" data-tray-in value="{{ old("trays.$key.in") }}" placeholder="0" class="{{ $input }}">
+                        <input type="text" data-thousands inputmode="numeric" name="trays[{{ $key }}][in]" data-tray-in value="{{ old("trays.$key.in", $trayValues[$key]['in'] ?? '') }}" placeholder="0" class="{{ $input }}">
                         <p data-error-for="trays.{{ $key }}.in" class="mt-1 text-sm text-rose-600 empty:hidden">{{ $errors->first("trays.$key.in") }}</p>
                     </div>
                 </div>

@@ -102,7 +102,9 @@
         const holder = form.querySelector('[data-lines]');
         const tpl = form.querySelector('template[data-line-template]');
         const customer = form.querySelector('[data-sale-customer]');
-        const paidEl = form.querySelector('[name="paid_amount"]');
+        // Saat mengubah nota, pembayaran sudah tercatat dan tidak bisa diubah di form ini.
+        const paidEl = form.querySelector('[name="paid_amount"]') || form.querySelector('[data-paid-locked]');
+        const editing = !!form.querySelector('[data-paid-locked]');
         const due = form.querySelector('[data-due-at]');
         const dueField = form.querySelector('[data-due-field]');
         const soldAt = form.querySelector('#sold_at');
@@ -121,7 +123,12 @@
             form.querySelector('[data-sale-remaining]').textContent = rp(remaining);
             form.querySelector('[data-sale-remaining]').className = 'text-2xl font-extrabold m-0 ' + (remaining > 0 ? 'text-rose-600' : 'text-emerald-600');
             dueField.classList.toggle('hidden', remaining <= 0);
-            form.querySelector('[data-sale-status]').textContent = total === 0 ? '' : remaining === 0 ? 'Nota akan langsung lunas.' : paid > 0 ? 'Nota dibayar sebagian (DP), sisanya jadi tagihan.' : 'Belum ada pembayaran, seluruhnya jadi tagihan.';
+            form.querySelector('[data-sale-status]').textContent = total === 0 ? ''
+                : editing && int(paidEl) > total ? `Total baru di bawah yang sudah dibayar (${rp(int(paidEl))}). Batalkan dulu pembayarannya.`
+                : remaining === 0 ? (editing ? 'Nota tetap lunas.' : 'Nota akan langsung lunas.')
+                : paid > 0 ? (editing ? 'Sebagian sudah dibayar, sisanya jadi tagihan.' : 'Nota dibayar sebagian (DP), sisanya jadi tagihan.')
+                : 'Belum ada pembayaran, seluruhnya jadi tagihan.';
+            form.querySelector('[data-sale-status]').className = 'md:col-span-3 text-sm m-0 ' + (editing && int(paidEl) > total ? 'text-rose-600 font-semibold' : 'text-slate-500');
 
             recalcTrays();
 
