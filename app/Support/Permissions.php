@@ -17,7 +17,7 @@ class Permissions
             'master' => ['label' => 'Data master (produk, satuan, supplier, pelanggan)', 'actions' => ['view' => 'Lihat', 'manage' => 'Tambah, ubah, hapus']],
             'purchases' => ['label' => 'Pembelian', 'actions' => ['view' => 'Lihat', 'create' => 'Catat pembelian dan saldo awal', 'edit' => 'Ubah pembelian', 'pay' => 'Catat pembayaran hutang ke supplier', 'void' => 'Batalkan']],
             'sales' => ['label' => 'Penjualan', 'actions' => ['view' => 'Lihat', 'create' => 'Buat nota', 'edit' => 'Ubah nota', 'void' => 'Batalkan nota']],
-            'payments' => ['label' => 'Pembayaran', 'actions' => ['view' => 'Lihat', 'create' => 'Terima pembayaran', 'void' => 'Batalkan pembayaran']],
+            'payments' => ['label' => 'Pembayaran', 'actions' => ['view' => 'Lihat', 'create' => 'Terima pembayaran', 'remind' => 'Kirim pengingat tagihan', 'void' => 'Batalkan pembayaran']],
             'stock' => ['label' => 'Stok dan krat', 'actions' => ['view' => 'Lihat stok, penyesuaian, dan krat', 'adjust' => 'Penyesuaian stok (rusak, selisih hitung)', 'trays' => 'Catat krat keluar/kembali di luar nota']],
             'expenses' => ['label' => 'Pengeluaran', 'actions' => ['view' => 'Lihat', 'manage' => 'Catat dan ubah']],
             'reports' => ['label' => 'Laporan', 'actions' => ['view' => 'Lihat laporan dan laba']],
