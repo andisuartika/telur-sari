@@ -14,6 +14,9 @@ return [
         'invoice_note' => env('BUSINESS_INVOICE_NOTE', 'Terima kasih atas pembeliannya.'),
     ],
 
+    // Lebar kertas printer thermal bawaan untuk struk (58 atau 80 mm).
+    'receipt_paper' => (int) env('RECEIPT_PAPER', 58),
+
     // Jenis pelanggan yang bisa dipilih di master pelanggan.
     'customer_types' => ['Umum', 'Hotel / Restoran', 'Toko / Warung', 'Pengecer', 'Konsinyasi'],
 
