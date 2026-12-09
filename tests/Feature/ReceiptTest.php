@@ -41,7 +41,7 @@ class ReceiptTest extends TestCase
 
     private function sell(array $over = []): Sale
     {
-        $this->postJson('/penjualan', array_merge([
+        $this->postJson('/admin/penjualan', array_merge([
             'customer_id' => $this->customer->id,
             'sold_at' => now()->toDateString(),
             'lines' => [['batch_id' => $this->batch->id, 'unit' => 'pack', 'quantity' => 10, 'unit_price' => 65000]],
@@ -54,7 +54,7 @@ class ReceiptTest extends TestCase
     {
         $sale = $this->sell(['paid_amount' => 150000, 'payment_method' => 'cash', 'trays' => ['paper' => ['out' => 10, 'in' => 0]]]);
 
-        $this->get("/penjualan/{$sale->id}/struk")->assertOk()
+        $this->get("/admin/penjualan/{$sale->id}/struk")->assertOk()
             ->assertSee('TELUR SARI')->assertSee('Telp/WA 0812-0000-1111')->assertSee($sale->number)->assertSee('Hotel SGR')
             ->assertSee('Telur Ayam Besar')->assertSee('10 kerat x 65.000')->assertSee('650.000')
             ->assertSee('Rp650.000')->assertSee('Rp150.000')->assertSee('Rp500.000')->assertSee('BELUM LUNAS')
@@ -63,46 +63,46 @@ class ReceiptTest extends TestCase
             ->assertSee('rawbt:base64,', false)->assertSee('Cetak via RawBT')
             ->assertDontSee('Laba')->assertDontSee('modal');
 
-        $this->get("/penjualan/{$sale->id}")->assertSee("/penjualan/{$sale->id}/struk", false);
-        $this->get('/penjualan')->assertSee("/penjualan/{$sale->id}/struk", false);
-        $this->get('/penjualan/9999/struk')->assertNotFound();
+        $this->get("/admin/penjualan/{$sale->id}")->assertSee("/admin/penjualan/{$sale->id}/struk", false);
+        $this->get('/admin/penjualan')->assertSee("/admin/penjualan/{$sale->id}/struk", false);
+        $this->get('/admin/penjualan/9999/struk')->assertNotFound();
     }
 
     public function test_struk_lunas_dan_dibatalkan(): void
     {
         $paid = $this->sell(['paid_amount' => 650000, 'payment_method' => 'cash']);
-        $this->get("/penjualan/{$paid->id}/struk")->assertSee('LUNAS')->assertDontSee('SISA')->assertDontSee('Transfer ke');
+        $this->get("/admin/penjualan/{$paid->id}/struk")->assertSee('LUNAS')->assertDontSee('SISA')->assertDontSee('Transfer ke');
 
         $void = $this->sell();
-        $this->post("/penjualan/{$void->id}/batal", ['reason' => 'salah input'])->assertRedirect();
-        $this->get("/penjualan/{$void->id}/struk")->assertSee('NOTA DIBATALKAN')->assertDontSee('BELUM DIBAYAR');
+        $this->post("/admin/penjualan/{$void->id}/batal", ['reason' => 'salah input'])->assertRedirect();
+        $this->get("/admin/penjualan/{$void->id}/struk")->assertSee('NOTA DIBATALKAN')->assertDontSee('BELUM DIBAYAR');
     }
 
     public function test_kwitansi_pembayaran_dengan_sisa_piutang(): void
     {
         $a = $this->sell();
         $this->sell(['lines' => [['batch_id' => $this->batch->id, 'unit' => 'pack', 'quantity' => 5, 'unit_price' => 65000]]]);
-        $this->postJson('/pembayaran', ['customer_id' => $this->customer->id, 'sale_id' => $a->id, 'amount' => 250000, 'paid_at' => now()->toDateString(), 'method' => 'transfer', 'note' => 'cicilan 1'], $this->ajax)->assertOk();
+        $this->postJson('/admin/pembayaran', ['customer_id' => $this->customer->id, 'sale_id' => $a->id, 'amount' => 250000, 'paid_at' => now()->toDateString(), 'method' => 'transfer', 'note' => 'cicilan 1'], $this->ajax)->assertOk();
         $pay = Payment::first();
 
-        $this->get("/pembayaran/{$pay->id}/struk")->assertOk()
+        $this->get("/admin/pembayaran/{$pay->id}/struk")->assertOk()
             ->assertSee('KWITANSI PEMBAYARAN')->assertSee('BYR-'.str_pad((string) $pay->id, 5, '0', STR_PAD_LEFT))
             ->assertSee('Transfer')->assertSee($a->number)->assertSee('Rp250.000')->assertSee('cicilan 1')
             ->assertSee('Rp725.000');   // 650.000 + 325.000 - 250.000
 
-        $this->get('/pembayaran')->assertSee("/pembayaran/{$pay->id}/struk", false);
+        $this->get('/admin/pembayaran')->assertSee("/admin/pembayaran/{$pay->id}/struk", false);
     }
 
     public function test_lebar_kertas_58_dan_80_mm(): void
     {
         $sale = $this->sell();
 
-        $this->get("/penjualan/{$sale->id}/struk")->assertSee('width: 32ch', false)->assertSee('size: 58mm auto', false);
-        $this->get("/penjualan/{$sale->id}/struk?lebar=80")->assertSee('width: 48ch', false)->assertSee('size: 80mm auto', false);
-        $this->get("/penjualan/{$sale->id}/struk?lebar=99")->assertSee('width: 32ch', false);
+        $this->get("/admin/penjualan/{$sale->id}/struk")->assertSee('width: 32ch', false)->assertSee('size: 58mm auto', false);
+        $this->get("/admin/penjualan/{$sale->id}/struk?lebar=80")->assertSee('width: 48ch', false)->assertSee('size: 80mm auto', false);
+        $this->get("/admin/penjualan/{$sale->id}/struk?lebar=99")->assertSee('width: 32ch', false);
 
         config(['telur.receipt_paper' => 80]);
-        $this->get("/penjualan/{$sale->id}/struk")->assertSee('width: 48ch', false);
+        $this->get("/admin/penjualan/{$sale->id}/struk")->assertSee('width: 48ch', false);
     }
 
     public function test_baris_struk_tidak_melebihi_lebar_dan_escpos_valid(): void
@@ -133,10 +133,10 @@ class ReceiptTest extends TestCase
         $pay = Payment::first();
 
         $this->actingAs(User::factory()->withPermissions(['sales.view'])->create());
-        $this->get("/penjualan/{$sale->id}/struk")->assertOk();
-        $this->get("/pembayaran/{$pay->id}/struk")->assertForbidden();
+        $this->get("/admin/penjualan/{$sale->id}/struk")->assertOk();
+        $this->get("/admin/pembayaran/{$pay->id}/struk")->assertForbidden();
 
         $this->actingAs(User::factory()->withPermissions(['products.view'], 'Gudang')->create());
-        $this->get("/penjualan/{$sale->id}/struk")->assertForbidden();
+        $this->get("/admin/penjualan/{$sale->id}/struk")->assertForbidden();
     }
 }

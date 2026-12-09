@@ -8,6 +8,19 @@
 @source '../**/*.blade.php';
 @source '../../public/assets/js/*.js';
 
+/* Warna dan huruf halaman depan (landing), diambil dari logo Telur Sari. */
+@theme {
+    --color-shell: #fbf6ec;
+    --color-straw: #ecdfc4;
+    --color-cocoa: #3b2314;
+    --color-cocoa-soft: #6b4a33;
+    --color-yolk: #f2a91b;
+    --color-yolk-deep: #d98500;
+    --color-comb: #c4392a;
+    --font-display: 'Fraunces', ui-serif, Georgia, serif;
+    --font-body: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+}
+
 /* Notifikasi pojok kanan (SweetAlert2 toast): kecil dan senada dengan tema. */
 .swal2-container.swal2-top-end { padding: 1rem; }
 .swal2-popup.ts-toast {

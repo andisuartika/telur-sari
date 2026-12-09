@@ -58,7 +58,7 @@ class SaleEditTest extends TestCase
 
     private function sell(array $over = []): Sale
     {
-        $this->postJson('/penjualan', $this->body($over), $this->ajax)->assertOk();
+        $this->postJson('/admin/penjualan', $this->body($over), $this->ajax)->assertOk();
 
         return Sale::latest('id')->first();
     }
@@ -69,13 +69,13 @@ class SaleEditTest extends TestCase
         $number = $sale->number;
         $this->assertSame(2700, $this->batch->fresh()->qty_remaining);
 
-        $this->postJson("/penjualan/{$sale->id}/ubah", $this->body([
+        $this->postJson("/admin/penjualan/{$sale->id}/ubah", $this->body([
             'note' => 'revisi',
             'lines' => [
                 ['batch_id' => $this->batch->id, 'unit' => 'pack', 'quantity' => 4, 'unit_price' => 66000],
                 ['batch_id' => $this->other->id, 'unit' => 'base', 'quantity' => 30, 'unit_price' => 2300],
             ],
-        ]), $this->ajax)->assertOk()->assertJson(['redirect' => url("/penjualan/{$sale->id}")]);
+        ]), $this->ajax)->assertOk()->assertJson(['redirect' => url("/admin/penjualan/{$sale->id}")]);
 
         $sale->refresh();
         $this->assertSame($number, $sale->number);
@@ -93,7 +93,7 @@ class SaleEditTest extends TestCase
     {
         $sale = $this->sell();
 
-        $this->postJson("/penjualan/{$sale->id}/ubah", $this->body([
+        $this->postJson("/admin/penjualan/{$sale->id}/ubah", $this->body([
             'lines' => [['batch_id' => $this->other->id, 'unit' => 'pack', 'quantity' => 51, 'unit_price' => 65000]],
         ]), $this->ajax)->assertStatus(422)->assertJsonPath('message', fn ($m) => str_starts_with($m, 'Stok batch tidak cukup'));
 
@@ -109,10 +109,10 @@ class SaleEditTest extends TestCase
         $sale = $this->sell(['lines' => [['batch_id' => $this->other->id, 'unit' => 'pack', 'quantity' => 50, 'unit_price' => 65000]]]);
         $this->assertSame(0, $this->other->fresh()->qty_remaining);
 
-        $this->get("/penjualan/{$sale->id}/ubah", $this->ajax)->assertOk()
+        $this->get("/admin/penjualan/{$sale->id}/ubah", $this->ajax)->assertOk()
             ->assertSee('Ubah nota '.$sale->number)->assertSee('data-remaining="1500"', false)->assertSee('Simpan perubahan');
 
-        $this->postJson("/penjualan/{$sale->id}/ubah", $this->body([
+        $this->postJson("/admin/penjualan/{$sale->id}/ubah", $this->body([
             'lines' => [['batch_id' => $this->other->id, 'unit' => 'pack', 'quantity' => 45, 'unit_price' => 65000]],
         ]), $this->ajax)->assertOk();
         $this->assertSame(150, $this->other->fresh()->qty_remaining);
@@ -123,19 +123,19 @@ class SaleEditTest extends TestCase
         $sale = $this->sell(['paid_amount' => 300000, 'payment_method' => 'cash']);
         $other = Customer::firstWhere('name', 'Krisna 1');
 
-        $this->get("/penjualan/{$sale->id}/ubah", $this->ajax)
+        $this->get("/admin/penjualan/{$sale->id}/ubah", $this->ajax)
             ->assertSee('Sudah dibayar')->assertSee('Rp300.000')->assertSee('Tidak bisa diganti karena nota ini sudah dibayar')
             ->assertDontSee('name="paid_amount"', false)->assertDontSee('>Krisna 1<', false);
 
-        $this->postJson("/penjualan/{$sale->id}/ubah", $this->body(['customer_id' => $other->id]), $this->ajax)
+        $this->postJson("/admin/penjualan/{$sale->id}/ubah", $this->body(['customer_id' => $other->id]), $this->ajax)
             ->assertStatus(422)->assertJsonPath('message', 'Pelanggan tidak bisa diganti karena nota ini sudah dibayar. Batalkan dulu pembayarannya.');
 
-        $this->postJson("/penjualan/{$sale->id}/ubah", $this->body([
+        $this->postJson("/admin/penjualan/{$sale->id}/ubah", $this->body([
             'lines' => [['batch_id' => $this->batch->id, 'unit' => 'pack', 'quantity' => 4, 'unit_price' => 65000]],
         ]), $this->ajax)->assertStatus(422)->assertJsonPath('message', 'Total baru (Rp260.000) lebih kecil dari yang sudah dibayar (Rp300.000). Batalkan dulu pembayarannya.');
         $this->assertSame(2700, $this->batch->fresh()->qty_remaining);
 
-        $this->postJson("/penjualan/{$sale->id}/ubah", $this->body([
+        $this->postJson("/admin/penjualan/{$sale->id}/ubah", $this->body([
             'lines' => [['batch_id' => $this->batch->id, 'unit' => 'pack', 'quantity' => 5, 'unit_price' => 60000]],
         ]), $this->ajax)->assertOk();
         $sale->refresh();
@@ -146,9 +146,9 @@ class SaleEditTest extends TestCase
 
         // Tanggal jual tidak boleh sesudah pembayaran pertama.
         $early = $this->sell(['sold_at' => now()->subDays(3)->toDateString(), 'paid_amount' => 100000, 'payment_method' => 'cash']);
-        $this->postJson("/penjualan/{$early->id}/ubah", $this->body(['sold_at' => now()->subDay()->toDateString()]), $this->ajax)
+        $this->postJson("/admin/penjualan/{$early->id}/ubah", $this->body(['sold_at' => now()->subDay()->toDateString()]), $this->ajax)
             ->assertStatus(422)->assertJsonPath('message', 'Tanggal jual tidak boleh sesudah pembayaran pertama ('.now()->subDays(3)->format('d/m/Y').').');
-        $this->postJson("/penjualan/{$early->id}/ubah", $this->body(['sold_at' => now()->subDays(4)->toDateString()]), $this->ajax)->assertOk();
+        $this->postJson("/admin/penjualan/{$early->id}/ubah", $this->body(['sold_at' => now()->subDays(4)->toDateString()]), $this->ajax)->assertOk();
     }
 
     public function test_ganti_pelanggan_dan_krat_dicatat_ulang(): void
@@ -158,11 +158,11 @@ class SaleEditTest extends TestCase
         $trays = app(TrayService::class);
         $this->assertSame(10, $trays->balance($this->customer->id, TrayType::Paper));
 
-        $this->get("/penjualan/{$sale->id}/ubah", $this->ajax)
+        $this->get("/admin/penjualan/{$sale->id}/ubah", $this->ajax)
             ->assertSee('name="trays[paper][out]" data-tray-out value="10"', false)
             ->assertSee('data-tray-paper="0"', false);   // saldo krat tanpa nota ini
 
-        $this->postJson("/penjualan/{$sale->id}/ubah", $this->body([
+        $this->postJson("/admin/penjualan/{$sale->id}/ubah", $this->body([
             'customer_id' => $other->id,
             'trays' => ['paper' => ['out' => 6, 'in' => 0]],
         ]), $this->ajax)->assertOk();
@@ -176,26 +176,26 @@ class SaleEditTest extends TestCase
     public function test_nota_dibatalkan_tidak_bisa_diubah(): void
     {
         $sale = $this->sell();
-        $this->post("/penjualan/{$sale->id}/batal", ['reason' => 'salah'])->assertRedirect();
+        $this->post("/admin/penjualan/{$sale->id}/batal", ['reason' => 'salah'])->assertRedirect();
 
-        $this->get("/penjualan/{$sale->id}/ubah")->assertRedirect("/penjualan/{$sale->id}");
-        $this->postJson("/penjualan/{$sale->id}/ubah", $this->body(), $this->ajax)
+        $this->get("/admin/penjualan/{$sale->id}/ubah")->assertRedirect("/admin/penjualan/{$sale->id}");
+        $this->postJson("/admin/penjualan/{$sale->id}/ubah", $this->body(), $this->ajax)
             ->assertStatus(422)->assertJsonPath('message', 'Nota yang sudah dibatalkan tidak bisa diubah.');
-        $this->get("/penjualan/{$sale->id}")->assertDontSee("/penjualan/{$sale->id}/ubah", false);
+        $this->get("/admin/penjualan/{$sale->id}")->assertDontSee("/admin/penjualan/{$sale->id}/ubah", false);
     }
 
     public function test_perlu_izin_ubah_nota(): void
     {
         $sale = $this->sell();
-        $this->get("/penjualan/{$sale->id}")->assertSee("/penjualan/{$sale->id}/ubah", false);
+        $this->get("/admin/penjualan/{$sale->id}")->assertSee("/admin/penjualan/{$sale->id}/ubah", false);
 
         $this->actingAs(User::factory()->withPermissions(['sales.view', 'sales.create'])->create());
-        $this->get("/penjualan/{$sale->id}")->assertOk()->assertDontSee("/penjualan/{$sale->id}/ubah", false);
-        $this->get("/penjualan/{$sale->id}/ubah")->assertForbidden();
-        $this->post("/penjualan/{$sale->id}/ubah", $this->body())->assertForbidden();
+        $this->get("/admin/penjualan/{$sale->id}")->assertOk()->assertDontSee("/admin/penjualan/{$sale->id}/ubah", false);
+        $this->get("/admin/penjualan/{$sale->id}/ubah")->assertForbidden();
+        $this->post("/admin/penjualan/{$sale->id}/ubah", $this->body())->assertForbidden();
 
         $this->actingAs(User::factory()->withPermissions(['sales.view', 'sales.edit'], 'Kasir')->create());
-        $this->postJson("/penjualan/{$sale->id}/ubah", $this->body(['lines' => [['batch_id' => $this->batch->id, 'unit' => 'pack', 'quantity' => 2, 'unit_price' => 65000]]]), $this->ajax)->assertOk();
+        $this->postJson("/admin/penjualan/{$sale->id}/ubah", $this->body(['lines' => [['batch_id' => $this->batch->id, 'unit' => 'pack', 'quantity' => 2, 'unit_price' => 65000]]]), $this->ajax)->assertOk();
         $this->assertSame(130000, $sale->fresh()->total);
     }
 }

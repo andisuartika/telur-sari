@@ -44,37 +44,37 @@ class RbacTest extends TestCase
     {
         $this->actingAs($this->staff(['master.view']));
 
-        $this->get('/master/suppliers')->assertOk();
-        $this->get('/master/suppliers/create')->assertForbidden();
-        $this->post('/master/suppliers', ['name' => 'Baru'])->assertForbidden();
-        $this->get('/pengaturan/users')->assertForbidden();
-        $this->get('/pengaturan/roles')->assertForbidden();
+        $this->get('/admin/master/suppliers')->assertOk();
+        $this->get('/admin/master/suppliers/create')->assertForbidden();
+        $this->post('/admin/master/suppliers', ['name' => 'Baru'])->assertForbidden();
+        $this->get('/admin/pengaturan/users')->assertForbidden();
+        $this->get('/admin/pengaturan/roles')->assertForbidden();
     }
 
     public function test_izin_kelola_master_membuka_form_tulis(): void
     {
         $this->actingAs($this->staff(['master.manage']));
 
-        $this->post('/master/suppliers', ['name' => 'Supplier Baru'])->assertRedirect('/master/suppliers');
+        $this->post('/admin/master/suppliers', ['name' => 'Supplier Baru'])->assertRedirect('/admin/master/suppliers');
     }
 
     public function test_menu_sidebar_disaring_menurut_izin(): void
     {
-        $this->actingAs($this->staff(['dashboard.view']))->get('/')
+        $this->actingAs($this->staff(['dashboard.view']))->get('/admin')
             ->assertOk()->assertDontSee('Pengaturan')->assertDontSee('Supplier');
 
-        $this->actingAs(User::factory()->owner()->create())->get('/')
+        $this->actingAs(User::factory()->owner()->create())->get('/admin')
             ->assertSee('Pengaturan')->assertSee('Peran &amp; Izin', false);
     }
 
     public function test_tanpa_izin_dashboard_dialihkan_ke_menu_pertama_yang_boleh(): void
     {
-        $this->actingAs($this->staff(['master.view']))->get('/')->assertRedirect('/master/products');
+        $this->actingAs($this->staff(['master.view']))->get('/admin')->assertRedirect('/admin/master/products');
     }
 
     public function test_tanpa_akses_apa_pun_ditolak_dengan_pesan_jelas(): void
     {
-        $this->actingAs($this->staff([]))->get('/')->assertForbidden()->assertSee('belum diberi akses');
+        $this->actingAs($this->staff([]))->get('/admin')->assertForbidden()->assertSee('belum diberi akses');
     }
 
     public function test_akun_nonaktif_tidak_bisa_masuk_dan_sesi_lamanya_ditolak(): void
@@ -84,15 +84,15 @@ class RbacTest extends TestCase
         $this->post('/login', ['email' => $user->email, 'password' => 'rahasia123'])->assertSessionHasErrors('email');
         $this->assertGuest();
 
-        $this->actingAs($user)->get('/master/products')->assertForbidden();
+        $this->actingAs($user)->get('/admin/master/products')->assertForbidden();
     }
 
     public function test_buat_peran_dengan_izin(): void
     {
         $this->actingAs(User::factory()->owner()->create());
 
-        $this->post('/pengaturan/roles', ['name' => 'Kasir', 'permissions' => ['sales.create', 'payments.create']])
-            ->assertRedirect('/pengaturan/roles');
+        $this->post('/admin/pengaturan/roles', ['name' => 'Kasir', 'permissions' => ['sales.create', 'payments.create']])
+            ->assertRedirect('/admin/pengaturan/roles');
 
         $kasir = Role::firstWhere('name', 'Kasir');
         $this->assertEqualsCanonicalizing(['sales.create', 'sales.view', 'payments.create', 'payments.view'], $kasir->permissions);
@@ -102,7 +102,7 @@ class RbacTest extends TestCase
     public function test_izin_tidak_dikenal_ditolak(): void
     {
         $this->actingAs(User::factory()->owner()->create())
-            ->post('/pengaturan/roles', ['name' => 'Aneh', 'permissions' => ['hack.everything']])
+            ->post('/admin/pengaturan/roles', ['name' => 'Aneh', 'permissions' => ['hack.everything']])
             ->assertSessionHasErrors('permissions.0');
     }
 
@@ -111,9 +111,9 @@ class RbacTest extends TestCase
         $owner = Role::firstWhere('is_owner', true);
         $this->actingAs(User::factory()->owner()->create());
 
-        $this->get("/pengaturan/roles/{$owner->id}/edit")->assertRedirect('/pengaturan/roles');
-        $this->put("/pengaturan/roles/{$owner->id}", ['name' => 'Dicuri', 'permissions' => []])->assertSessionHas('error');
-        $this->delete("/pengaturan/roles/{$owner->id}")->assertSessionHas('error');
+        $this->get("/admin/pengaturan/roles/{$owner->id}/edit")->assertRedirect('/admin/pengaturan/roles');
+        $this->put("/admin/pengaturan/roles/{$owner->id}", ['name' => 'Dicuri', 'permissions' => []])->assertSessionHas('error');
+        $this->delete("/admin/pengaturan/roles/{$owner->id}")->assertSessionHas('error');
         $this->assertSame('Owner', $owner->fresh()->name);
     }
 
@@ -122,22 +122,22 @@ class RbacTest extends TestCase
         $staff = $this->staff(['master.view']);
         $this->actingAs(User::factory()->owner()->create());
 
-        $this->delete("/pengaturan/roles/{$staff->role_id}")->assertSessionHas('error');
+        $this->delete("/admin/pengaturan/roles/{$staff->role_id}")->assertSessionHas('error');
         $this->assertModelExists($staff->role);
 
         $kosong = Role::create(['name' => 'Kosong', 'permissions' => []]);
-        $this->delete("/pengaturan/roles/{$kosong->id}")->assertRedirect('/pengaturan/roles');
+        $this->delete("/admin/pengaturan/roles/{$kosong->id}")->assertRedirect('/admin/pengaturan/roles');
         $this->assertModelMissing($kosong);
     }
 
     public function test_perubahan_izin_langsung_berlaku(): void
     {
         $staff = $this->staff(['master.view']);
-        $this->actingAs($staff)->get('/master/suppliers')->assertOk();
+        $this->actingAs($staff)->get('/admin/master/suppliers')->assertOk();
 
         $staff->role->update(['permissions' => []]);
 
-        $this->actingAs($staff->fresh())->get('/master/suppliers')->assertForbidden();
+        $this->actingAs($staff->fresh())->get('/admin/master/suppliers')->assertForbidden();
     }
 
     public function test_tambah_pengguna_dengan_peran(): void
@@ -145,10 +145,10 @@ class RbacTest extends TestCase
         $this->actingAs(User::factory()->owner()->create());
         $role = Role::create(['name' => 'Kasir', 'permissions' => ['sales.view']]);
 
-        $this->post('/pengaturan/users', [
+        $this->post('/admin/pengaturan/users', [
             'name' => 'Budi', 'email' => 'budi@telur.test', 'role_id' => $role->id,
             'password' => 'rahasia123', 'password_confirmation' => 'rahasia123', 'is_active' => '1',
-        ])->assertRedirect('/pengaturan/users');
+        ])->assertRedirect('/admin/pengaturan/users');
 
         $budi = User::firstWhere('email', 'budi@telur.test');
         $this->assertTrue($budi->is_active);
@@ -163,7 +163,7 @@ class RbacTest extends TestCase
         $this->actingAs(User::factory()->owner()->create());
         $role = Role::firstWhere('is_owner', true);
 
-        $this->post('/pengaturan/users', ['name' => 'X', 'email' => 'x@telur.test', 'role_id' => $role->id, 'password' => 'pendek', 'password_confirmation' => 'pendek'])
+        $this->post('/admin/pengaturan/users', ['name' => 'X', 'email' => 'x@telur.test', 'role_id' => $role->id, 'password' => 'pendek', 'password_confirmation' => 'pendek'])
             ->assertSessionHasErrors('password');
     }
 
@@ -173,8 +173,8 @@ class RbacTest extends TestCase
         $staff = $this->staff(['master.view']);
         $hash = $staff->password;
 
-        $this->put("/pengaturan/users/{$staff->id}", ['name' => 'Nama Baru', 'email' => $staff->email, 'role_id' => $staff->role_id, 'is_active' => '1'])
-            ->assertRedirect('/pengaturan/users');
+        $this->put("/admin/pengaturan/users/{$staff->id}", ['name' => 'Nama Baru', 'email' => $staff->email, 'role_id' => $staff->role_id, 'is_active' => '1'])
+            ->assertRedirect('/admin/pengaturan/users');
 
         $this->assertSame('Nama Baru', $staff->fresh()->name);
         $this->assertSame($hash, $staff->fresh()->password);
@@ -185,7 +185,7 @@ class RbacTest extends TestCase
         $me = User::factory()->owner()->create();
         User::factory()->owner()->create(); // ada pemilik lain, tetap tidak boleh
 
-        $this->actingAs($me)->put("/pengaturan/users/{$me->id}", ['name' => $me->name, 'email' => $me->email, 'role_id' => $me->role_id])
+        $this->actingAs($me)->put("/admin/pengaturan/users/{$me->id}", ['name' => $me->name, 'email' => $me->email, 'role_id' => $me->role_id])
             ->assertSessionHas('error');
         $this->assertTrue($me->fresh()->is_active);
     }
@@ -196,14 +196,14 @@ class RbacTest extends TestCase
         $kasir = Role::create(['name' => 'Kasir', 'permissions' => ['sales.view']]);
 
         // Satu-satunya pemilik tidak boleh diturunkan perannya.
-        $this->actingAs($me)->put("/pengaturan/users/{$me->id}", ['name' => $me->name, 'email' => $me->email, 'role_id' => $kasir->id, 'is_active' => '1'])
+        $this->actingAs($me)->put("/admin/pengaturan/users/{$me->id}", ['name' => $me->name, 'email' => $me->email, 'role_id' => $kasir->id, 'is_active' => '1'])
             ->assertSessionHas('error');
         $this->assertTrue($me->fresh()->isOwner());
 
         // Dengan pemilik kedua, pemilik pertama boleh diturunkan (oleh pemilik kedua).
         $second = User::factory()->owner()->create();
-        $this->actingAs($second)->put("/pengaturan/users/{$me->id}", ['name' => $me->name, 'email' => $me->email, 'role_id' => $kasir->id, 'is_active' => '1'])
-            ->assertRedirect('/pengaturan/users');
+        $this->actingAs($second)->put("/admin/pengaturan/users/{$me->id}", ['name' => $me->name, 'email' => $me->email, 'role_id' => $kasir->id, 'is_active' => '1'])
+            ->assertRedirect('/admin/pengaturan/users');
         $this->assertFalse($me->fresh()->isOwner());
     }
 
@@ -212,9 +212,9 @@ class RbacTest extends TestCase
         $this->actingAs(User::factory()->owner()->create());
         Role::create(['name' => 'Kasir', 'permissions' => ['sales.view']]);
 
-        $this->get('/pengaturan/roles')->assertOk()->assertSee('Kasir')->assertSee('Akses penuh');
-        $this->get('/pengaturan/roles/create')->assertOk()->assertSee('Penjualan');
-        $this->get('/pengaturan/users')->assertOk()->assertSee('(Anda)');
-        $this->get('/pengaturan/users/create')->assertOk();
+        $this->get('/admin/pengaturan/roles')->assertOk()->assertSee('Kasir')->assertSee('Akses penuh');
+        $this->get('/admin/pengaturan/roles/create')->assertOk()->assertSee('Penjualan');
+        $this->get('/admin/pengaturan/users')->assertOk()->assertSee('(Anda)');
+        $this->get('/admin/pengaturan/users/create')->assertOk();
     }
 }

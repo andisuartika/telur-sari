@@ -38,7 +38,7 @@ class DashboardTest extends TestCase
 
     public function test_dashboard_kosong_tidak_error(): void
     {
-        $this->actingAs(User::factory()->owner()->create())->get('/')
+        $this->actingAs(User::factory()->owner()->create())->get('/admin')
             ->assertOk()->assertSee('Tidak ada piutang')->assertSee('Habis');
     }
 
@@ -63,7 +63,7 @@ class DashboardTest extends TestCase
         $this->assertSame(200000, $overview['receivable']['overdue_total']);
         $this->assertCount(1, $overview['receivable']['overdue']);
 
-        $this->actingAs(User::factory()->owner()->create())->get('/')
+        $this->actingAs(User::factory()->owner()->create())->get('/admin')
             ->assertOk()
             ->assertSee('6 kerat')
             ->assertSee($sale->number)

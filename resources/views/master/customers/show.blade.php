@@ -42,7 +42,7 @@
             <a href="{{ route('master.customers.edit', $customer->id) }}" class="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold bg-white border border-gray-200 text-slate-600 hover:bg-gray-50"><i class="ri-edit-line"></i>Ubah data</a>
         @endcan
         @can('payments.create')
-            <a href="{{ route('payments.create', ['customer_id' => $customer->id]) }}" data-modal-url="{{ route('payments.create', ['customer_id' => $customer->id, 'return_to' => '/master/customers/'.$customer->id]) }}" class="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"><i class="ri-hand-coin-line text-lg"></i>Terima pembayaran</a>
+            <a href="{{ route('payments.create', ['customer_id' => $customer->id]) }}" data-modal-url="{{ route('payments.create', ['customer_id' => $customer->id, 'return_to' => route('master.customers.show', $customer->id, false)]) }}" class="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"><i class="ri-hand-coin-line text-lg"></i>Terima pembayaran</a>
         @endcan
         @can('payments.remind')
             @if ($reminder['url'])
@@ -173,7 +173,7 @@
             <div class="flex items-center justify-between gap-3 mb-4">
                 <h6 class="font-bold text-lg m-0">Krat di pelanggan</h6>
                 @can('stock.trays')
-                    <a href="{{ route('trays.create', ['customer_id' => $customer->id]) }}" data-modal-url="{{ route('trays.create', ['customer_id' => $customer->id, 'return_to' => '/master/customers/'.$customer->id]) }}" class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold bg-indigo-50 text-primary hover:bg-indigo-100"><i class="ri-add-line"></i>Catat krat</a>
+                    <a href="{{ route('trays.create', ['customer_id' => $customer->id]) }}" data-modal-url="{{ route('trays.create', ['customer_id' => $customer->id, 'return_to' => route('master.customers.show', $customer->id, false)]) }}" class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold bg-indigo-50 text-primary hover:bg-indigo-100"><i class="ri-add-line"></i>Catat krat</a>
                 @endcan
             </div>
             <div class="grid grid-cols-2 gap-3">

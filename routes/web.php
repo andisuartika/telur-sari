@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Finance\ExpenseController;
 use App\Http\Controllers\Finance\ReportController;
+use App\Http\Controllers\LandingController;
 use App\Http\Controllers\Master\CustomerController;
 use App\Http\Controllers\Master\ProductController;
 use App\Http\Controllers\Master\SupplierController;
@@ -26,9 +27,12 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [LoginController::class, 'store'])->name('login.store')->middleware('throttle:5,1');
 });
 
-Route::middleware('auth')->group(function () {
-    Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+// Halaman depan untuk umum. Aplikasi (dashboard dan semua menu) ada di bawah /admin.
+Route::get('/', LandingController::class)->name('home');
 
+Route::post('/logout', [LoginController::class, 'destroy'])->name('logout')->middleware('auth');
+
+Route::middleware('auth')->prefix('admin')->group(function () {
     // Dashboard memeriksa izinnya sendiri: tanpa izin, pengguna dialihkan ke menu pertama yang boleh dibuka.
     Route::get('/', DashboardController::class)->name('dashboard');
 

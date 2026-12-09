@@ -38,8 +38,8 @@ class ProductTest extends TestCase
         }
 
         $this->actingAs(User::factory()->owner()->create())
-            ->post('/master/products', ['name' => 'Minyak Goreng', 'unit' => 'liter', 'pack_unit' => 'dus', 'units_per_pack' => 12, 'is_active' => '1'])
-            ->assertRedirect('/master/products');
+            ->post('/admin/master/products', ['name' => 'Minyak Goreng', 'unit' => 'liter', 'pack_unit' => 'dus', 'units_per_pack' => 12, 'is_active' => '1'])
+            ->assertRedirect('/admin/master/products');
 
         $minyak = Product::firstWhere('name', 'Minyak Goreng');
         $this->assertSame('1 dus = 12 liter', $minyak->packRule());
@@ -49,7 +49,7 @@ class ProductTest extends TestCase
     public function test_isi_per_kemasan_wajib_dan_minimal_satu(): void
     {
         $this->actingAs(User::factory()->owner()->create())
-            ->post('/master/products', ['name' => 'X', 'unit' => 'kg', 'pack_unit' => 'sak', 'units_per_pack' => 0])
+            ->post('/admin/master/products', ['name' => 'X', 'unit' => 'kg', 'pack_unit' => 'sak', 'units_per_pack' => 0])
             ->assertSessionHasErrors('units_per_pack');
     }
 

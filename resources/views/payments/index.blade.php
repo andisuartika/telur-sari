@@ -21,7 +21,7 @@
         <p class="text-slate-500 mt-1 mb-0">Uang yang diterima dari pelanggan untuk melunasi nota.</p>
     </div>
     @can('payments.create')
-        <a href="{{ route('payments.create') }}" data-modal-url="{{ route('payments.create', ['return_to' => '/pembayaran']) }}" class="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold bg-primary hover:bg-primary-700 text-white"><i class="ri-add-line text-lg"></i>Terima pembayaran</a>
+        <a href="{{ route('payments.create') }}" data-modal-url="{{ route('payments.create', ['return_to' => route('payments.index', absolute: false)]) }}" class="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold bg-primary hover:bg-primary-700 text-white"><i class="ri-add-line text-lg"></i>Terima pembayaran</a>
     @endcan
 </div>
 

@@ -62,42 +62,42 @@ class ReportTest extends TestCase
 
         app(StockService::class)->adjust($this->batch, -30, AdjustmentReason::Cracked, '2026-12-03');                   // kerugian 60rb
 
-        $this->postJson('/pengeluaran', $this->expense(), $this->ajax)->assertOk();                                       // 50rb
-        $this->postJson('/pengeluaran', $this->expense(['spent_at' => '2026-12-04', 'category' => 'Gaji / upah', 'amount' => 200000, 'note' => 'gaji Komang']), $this->ajax)->assertOk();
-        $this->postJson('/pengeluaran', $this->expense(['amount' => 999000]), $this->ajax)->assertOk();
-        $this->post('/pengeluaran/'.Expense::latest('id')->first()->id.'/batal', ['reason' => 'dobel']);
+        $this->postJson('/admin/pengeluaran', $this->expense(), $this->ajax)->assertOk();                                       // 50rb
+        $this->postJson('/admin/pengeluaran', $this->expense(['spent_at' => '2026-12-04', 'category' => 'Gaji / upah', 'amount' => 200000, 'note' => 'gaji Komang']), $this->ajax)->assertOk();
+        $this->postJson('/admin/pengeluaran', $this->expense(['amount' => 999000]), $this->ajax)->assertOk();
+        $this->post('/admin/pengeluaran/'.Expense::latest('id')->first()->id.'/batal', ['reason' => 'dobel']);
     }
 
     // ---------- Pengeluaran ----------
 
     public function test_catat_ubah_dan_batalkan_pengeluaran(): void
     {
-        $this->get('/pengeluaran/baru', $this->ajax)->assertOk()->assertSee('Catat pengeluaran')->assertSee('Bensin / transport')->assertSee('data-create="local"', false);
+        $this->get('/admin/pengeluaran/baru', $this->ajax)->assertOk()->assertSee('Catat pengeluaran')->assertSee('Bensin / transport')->assertSee('data-create="local"', false);
 
-        $this->postJson('/pengeluaran', $this->expense(['category' => 'Servis timbangan']), $this->ajax)
-            ->assertOk()->assertJson(['redirect' => url('/pengeluaran')]);
+        $this->postJson('/admin/pengeluaran', $this->expense(['category' => 'Servis timbangan']), $this->ajax)
+            ->assertOk()->assertJson(['redirect' => url('/admin/pengeluaran')]);
         $e = Expense::first();
         $this->assertSame(50000, $e->amount);
         $this->assertSame(PaymentMethod::Cash, $e->method);
         $this->assertContains('Servis timbangan', Expense::categories());
 
-        $this->get("/pengeluaran/{$e->id}/ubah", $this->ajax)->assertOk()->assertSee('Ubah pengeluaran')->assertSee('antar Lovina');
-        $this->postJson("/pengeluaran/{$e->id}/ubah", $this->expense(['amount' => 75000, 'method' => 'transfer']), $this->ajax)->assertOk();
+        $this->get("/admin/pengeluaran/{$e->id}/ubah", $this->ajax)->assertOk()->assertSee('Ubah pengeluaran')->assertSee('antar Lovina');
+        $this->postJson("/admin/pengeluaran/{$e->id}/ubah", $this->expense(['amount' => 75000, 'method' => 'transfer']), $this->ajax)->assertOk();
         $this->assertSame(75000, $e->fresh()->amount);
         $this->assertSame(PaymentMethod::Transfer, $e->fresh()->method);
 
-        $this->post("/pengeluaran/{$e->id}/batal")->assertSessionHas('success');
+        $this->post("/admin/pengeluaran/{$e->id}/batal")->assertSessionHas('success');
         $this->assertNotNull($e->fresh()->voided_at);
         $this->assertSame('Dibatalkan pengguna', $e->fresh()->void_reason);
 
-        $this->post("/pengeluaran/{$e->id}/batal")->assertSessionHas('error', 'Pengeluaran ini sudah dibatalkan.');
-        $this->postJson("/pengeluaran/{$e->id}/ubah", $this->expense(), $this->ajax)->assertStatus(422)->assertJson(['message' => 'Pengeluaran yang sudah dibatalkan tidak bisa diubah.']);
-        $this->get("/pengeluaran/{$e->id}/ubah", $this->ajax)->assertNotFound();
+        $this->post("/admin/pengeluaran/{$e->id}/batal")->assertSessionHas('error', 'Pengeluaran ini sudah dibatalkan.');
+        $this->postJson("/admin/pengeluaran/{$e->id}/ubah", $this->expense(), $this->ajax)->assertStatus(422)->assertJson(['message' => 'Pengeluaran yang sudah dibatalkan tidak bisa diubah.']);
+        $this->get("/admin/pengeluaran/{$e->id}/ubah", $this->ajax)->assertNotFound();
     }
 
     public function test_pengeluaran_divalidasi(): void
     {
-        $this->postJson('/pengeluaran', $this->expense(['amount' => '0', 'category' => '', 'method' => 'kredit', 'spent_at' => now()->addDay()->toDateString()]), $this->ajax)
+        $this->postJson('/admin/pengeluaran', $this->expense(['amount' => '0', 'category' => '', 'method' => 'kredit', 'spent_at' => now()->addDay()->toDateString()]), $this->ajax)
             ->assertStatus(422)->assertJsonValidationErrors(['amount', 'category', 'method', 'spent_at']);
 
         $this->assertSame(0, Expense::count());
@@ -107,13 +107,13 @@ class ReportTest extends TestCase
     {
         $this->scenario();
 
-        $this->get('/pengeluaran')->assertOk()->assertSee('Gaji / upah')->assertSee('antar Lovina')->assertDontSee('Rp999.000')
+        $this->get('/admin/pengeluaran')->assertOk()->assertSee('Gaji / upah')->assertSee('antar Lovina')->assertDontSee('Rp999.000')
             ->assertViewHas('summary', fn ($s) => $s['total'] === 250000 && $s['count'] === 2 && $s['top']['category'] === 'Gaji / upah');
-        $this->get('/pengeluaran?status=void')->assertSee('Rp999.000')->assertSee('dobel');
-        $this->get('/pengeluaran?'.http_build_query(['category' => 'Gaji / upah']))->assertViewHas('expenses', fn ($e) => $e->total() === 1);
-        $this->get('/pengeluaran?q=lovina')->assertViewHas('expenses', fn ($e) => $e->total() === 1);
-        $this->get('/pengeluaran?from=2026-12-03&to=2026-12-31')->assertViewHas('expenses', fn ($e) => $e->total() === 1);
-        $this->get('/pengeluaran?sort=amount&dir=desc')->assertOk()->assertSeeInOrder(['Rp200.000', 'Rp50.000']);
+        $this->get('/admin/pengeluaran?status=void')->assertSee('Rp999.000')->assertSee('dobel');
+        $this->get('/admin/pengeluaran?'.http_build_query(['category' => 'Gaji / upah']))->assertViewHas('expenses', fn ($e) => $e->total() === 1);
+        $this->get('/admin/pengeluaran?q=lovina')->assertViewHas('expenses', fn ($e) => $e->total() === 1);
+        $this->get('/admin/pengeluaran?from=2026-12-03&to=2026-12-31')->assertViewHas('expenses', fn ($e) => $e->total() === 1);
+        $this->get('/admin/pengeluaran?sort=amount&dir=desc')->assertOk()->assertSeeInOrder(['Rp200.000', 'Rp50.000']);
     }
 
     // ---------- Laporan ----------
@@ -175,25 +175,25 @@ class ReportTest extends TestCase
     {
         $this->scenario();
 
-        $this->get('/laporan?preset=custom&from=2026-12-01&to=2026-12-31')->assertOk()
+        $this->get('/admin/laporan?preset=custom&from=2026-12-01&to=2026-12-31')->assertOk()
             ->assertSee('Laporan')->assertSee('01 Desember 2026')->assertSee('Laba rugi')->assertSee('Arus kas')->assertSee('Posisi saat ini')
             ->assertSee('Rp1.000.000')->assertSee('−Rp210.000')->assertSee('Telur Ayam Besar')->assertSee('Gaji / upah')->assertSee('Krisna 1')
-            ->assertSee('report-chart')->assertSee('/laporan/excel?', false)->assertSee('/laporan/cetak?', false)
+            ->assertSee('report-chart')->assertSee('/admin/laporan/excel?', false)->assertSee('/admin/laporan/cetak?', false)
             ->assertViewHas('group', 'day')->assertViewHas('periods', fn ($p) => count($p) === 31)
             ->assertViewHas('position', fn ($p) => $p['receivable'] === 250000 && $p['payable'] === 0 && $p['stock'] === 5040000);
 
         // Pilihan cepat dan pengelompokan.
-        $this->get('/laporan')->assertViewHas('preset', 'month')->assertViewHas('from', today()->startOfMonth()->toDateString());
-        $this->get('/laporan?preset=year')->assertViewHas('group', 'month');
-        $this->get('/laporan?preset=custom&from=2026-12-31&to=2026-12-01')->assertViewHas('from', '2026-12-01');   // tertukar dibalik
-        $this->get('/laporan?preset=custom&from=2026-12-01&to=2026-12-31&group=month')->assertViewHas('periods', fn ($p) => count($p) === 1);
+        $this->get('/admin/laporan')->assertViewHas('preset', 'month')->assertViewHas('from', today()->startOfMonth()->toDateString());
+        $this->get('/admin/laporan?preset=year')->assertViewHas('group', 'month');
+        $this->get('/admin/laporan?preset=custom&from=2026-12-31&to=2026-12-01')->assertViewHas('from', '2026-12-01');   // tertukar dibalik
+        $this->get('/admin/laporan?preset=custom&from=2026-12-01&to=2026-12-31&group=month')->assertViewHas('periods', fn ($p) => count($p) === 1);
     }
 
     public function test_versi_cetak(): void
     {
         $this->scenario();
 
-        $this->get('/laporan/cetak?preset=custom&from=2026-12-01&to=2026-12-31')->assertOk()
+        $this->get('/admin/laporan/cetak?preset=custom&from=2026-12-01&to=2026-12-31')->assertOk()
             ->assertSee('LAPORAN')->assertSee('Cetak / simpan PDF')->assertSee('Laba bersih')->assertSee('1.000.000')->assertSee('Gaji / upah');
     }
 
@@ -201,7 +201,7 @@ class ReportTest extends TestCase
     {
         $this->scenario();
 
-        $res = $this->get('/laporan/excel?preset=custom&from=2026-12-01&to=2026-12-31')->assertOk()
+        $res = $this->get('/admin/laporan/excel?preset=custom&from=2026-12-01&to=2026-12-31')->assertOk()
             ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         $this->assertStringContainsString('laporan-telur-sari-2026-12-01_2026-12-31.xlsx', $res->headers->get('content-disposition'));
 
@@ -225,20 +225,20 @@ class ReportTest extends TestCase
     public function test_izin_pengeluaran_dan_laporan(): void
     {
         $this->actingAs(User::factory()->withPermissions(['expenses.view'])->create());
-        $this->get('/pengeluaran')->assertOk()->assertDontSee('Catat pengeluaran');
-        $this->get('/pengeluaran/baru')->assertForbidden();
-        $this->post('/pengeluaran', $this->expense())->assertForbidden();
-        $this->get('/laporan')->assertForbidden();
-        $this->get('/laporan/excel')->assertForbidden();
+        $this->get('/admin/pengeluaran')->assertOk()->assertDontSee('Catat pengeluaran');
+        $this->get('/admin/pengeluaran/baru')->assertForbidden();
+        $this->post('/admin/pengeluaran', $this->expense())->assertForbidden();
+        $this->get('/admin/laporan')->assertForbidden();
+        $this->get('/admin/laporan/excel')->assertForbidden();
 
         $this->actingAs(User::factory()->withPermissions(['reports.view'])->create());
-        $this->get('/laporan')->assertOk();
-        $this->get('/laporan/cetak')->assertOk();
-        $this->get('/pengeluaran')->assertForbidden();
+        $this->get('/admin/laporan')->assertOk();
+        $this->get('/admin/laporan/cetak')->assertOk();
+        $this->get('/admin/pengeluaran')->assertForbidden();
     }
 
     public function test_menu_pengeluaran_dan_laporan(): void
     {
-        $this->get('/')->assertOk()->assertSee(route('expenses.index'), false)->assertSee(route('reports.index'), false);
+        $this->get('/admin')->assertOk()->assertSee(route('expenses.index'), false)->assertSee(route('reports.index'), false);
     }
 }

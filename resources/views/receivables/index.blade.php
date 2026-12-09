@@ -148,7 +148,7 @@
                             </td>
                             <td class="py-3.5 pe-6 ps-4 text-end whitespace-nowrap">
                                 @can('payments.create')
-                                    <a href="{{ route('payments.create', ['customer_id' => $c->id, 'return_to' => '/tagihan']) }}" data-modal-url="{{ route('payments.create', ['customer_id' => $c->id, 'return_to' => '/tagihan']) }}" class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold bg-indigo-50 text-primary hover:bg-indigo-100"><i class="ri-hand-coin-line"></i>Terima</a>
+                                    <a href="{{ route('payments.create', ['customer_id' => $c->id, 'return_to' => route('receivables.index', absolute: false)]) }}" data-modal-url="{{ route('payments.create', ['customer_id' => $c->id, 'return_to' => route('receivables.index', absolute: false)]) }}" class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold bg-indigo-50 text-primary hover:bg-indigo-100"><i class="ri-hand-coin-line"></i>Terima</a>
                                 @endcan
                                 @can('payments.remind')
                                     @if ($waUrl)

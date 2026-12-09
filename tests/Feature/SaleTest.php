@@ -54,16 +54,16 @@ class SaleTest extends TestCase
 
     private function sell(array $over = []): Sale
     {
-        $this->postJson('/penjualan', $this->payload($over), $this->ajax)->assertOk();
+        $this->postJson('/admin/penjualan', $this->payload($over), $this->ajax)->assertOk();
 
         return Sale::latest('id')->first();
     }
 
     public function test_penjualan_tersimpan_mengurangi_stok_dan_menghitung_modal(): void
     {
-        $res = $this->postJson('/penjualan', $this->payload(), $this->ajax)->assertOk();
+        $res = $this->postJson('/admin/penjualan', $this->payload(), $this->ajax)->assertOk();
         $sale = Sale::first();
-        $res->assertJson(['redirect' => url("/penjualan/{$sale->id}")]);
+        $res->assertJson(['redirect' => url("/admin/penjualan/{$sale->id}")]);
 
         $this->assertSame(650000, $sale->total);
         $this->assertSame(0, $sale->paid_amount);
@@ -107,7 +107,7 @@ class SaleTest extends TestCase
 
         $this->assertSame(550000, $sale->total);
         $this->assertSame(-50000, $sale->total - $sale->items()->sum('cost'));
-        $this->get("/penjualan/{$sale->id}")->assertOk()->assertSee('-Rp50.000');
+        $this->get("/admin/penjualan/{$sale->id}")->assertOk()->assertSee('-Rp50.000');
     }
 
     public function test_jual_per_satuan_dan_beberapa_batch(): void
@@ -131,7 +131,7 @@ class SaleTest extends TestCase
 
     public function test_stok_tidak_cukup_ditolak_dan_tidak_ada_yang_tersimpan(): void
     {
-        $this->postJson('/penjualan', $this->payload(['lines' => [
+        $this->postJson('/admin/penjualan', $this->payload(['lines' => [
             ['batch_id' => $this->batch->id, 'unit' => 'pack', 'quantity' => 60, 'unit_price' => 65000],
             ['batch_id' => $this->batch->id, 'unit' => 'pack', 'quantity' => 50, 'unit_price' => 65000],
         ]]), $this->ajax)->assertStatus(422)->assertJsonPath('message', 'Stok batch tidak cukup. Tersisa 40 kerat.');
@@ -142,7 +142,7 @@ class SaleTest extends TestCase
 
     public function test_validasi_form_penjualan(): void
     {
-        $post = fn (array $o) => $this->postJson('/penjualan', $this->payload($o), $this->ajax);
+        $post = fn (array $o) => $this->postJson('/admin/penjualan', $this->payload($o), $this->ajax);
         $line = fn (array $o = []) => [array_merge(['batch_id' => $this->batch->id, 'unit' => 'pack', 'quantity' => 1, 'unit_price' => 1000], $o)];
 
         $post(['customer_id' => ''])->assertStatus(422)->assertJsonValidationErrors('customer_id');
@@ -168,12 +168,12 @@ class SaleTest extends TestCase
 
     public function test_form_penjualan_modal_menampilkan_batch_dengan_stok_dan_petunjuk(): void
     {
-        $this->get('/penjualan/baru', ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()
+        $this->get('/admin/penjualan/baru', ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()
             ->assertSee('data-sale-form', false)->assertSee('data-modal-size="xl"', false)->assertDontSee('<html', false)
             ->assertSee('Telur Ayam Besar · masuk 01/12/26 · sisa 100 kerat', false)->assertSee('data-suggested="66000"', false)
             ->assertSee('data-limit', false)->assertSee('Hotel SGR');
 
-        $this->get('/penjualan/baru?customer_id='.$this->customer->id)->assertOk()->assertSee('<html', false)
+        $this->get('/admin/penjualan/baru?customer_id='.$this->customer->id)->assertOk()->assertSee('<html', false)
             ->assertSee('value="'.$this->customer->id.'" selected', false);
     }
 
@@ -181,7 +181,7 @@ class SaleTest extends TestCase
     {
         $this->batch->update(['qty_remaining' => 0, 'cost_remaining' => 0]);
 
-        $this->get('/penjualan/baru')->assertOk()->assertDontSee('masuk 01/12/26')->assertSee('Belum ada stok yang bisa dijual');
+        $this->get('/admin/penjualan/baru')->assertOk()->assertDontSee('masuk 01/12/26')->assertSee('Belum ada stok yang bisa dijual');
     }
 
     public function test_daftar_penjualan_cari_filter_urut_dan_ringkasan(): void
@@ -191,59 +191,59 @@ class SaleTest extends TestCase
         $c = $this->sell(['sold_at' => '2026-12-04']);
         app(SaleService::class)->void($c, 'salah');
 
-        $this->get('/penjualan')->assertOk()->assertSee($a->number)->assertSee($b->number)->assertSee($c->number);
-        $this->get('/penjualan?q=Krisna')->assertSee($b->number)->assertDontSee($a->number);
-        $this->get('/penjualan?q='.$a->number)->assertSee($a->number)->assertDontSee($b->number);
-        $this->get('/penjualan?status=paid')->assertSee($a->number)->assertDontSee($b->number);
-        $this->get('/penjualan?status=overdue')->assertSee($b->number)->assertDontSee($a->number);
-        $this->get('/penjualan?status=void')->assertSee($c->number)->assertDontSee($a->number);
-        $this->get('/penjualan?status=unpaid')->assertSee($b->number)->assertDontSee($c->number);
-        $this->get('/penjualan?from=2026-12-02&to=2026-12-03')->assertSee($b->number)->assertDontSee($a->number);
+        $this->get('/admin/penjualan')->assertOk()->assertSee($a->number)->assertSee($b->number)->assertSee($c->number);
+        $this->get('/admin/penjualan?q=Krisna')->assertSee($b->number)->assertDontSee($a->number);
+        $this->get('/admin/penjualan?q='.$a->number)->assertSee($a->number)->assertDontSee($b->number);
+        $this->get('/admin/penjualan?status=paid')->assertSee($a->number)->assertDontSee($b->number);
+        $this->get('/admin/penjualan?status=overdue')->assertSee($b->number)->assertDontSee($a->number);
+        $this->get('/admin/penjualan?status=void')->assertSee($c->number)->assertDontSee($a->number);
+        $this->get('/admin/penjualan?status=unpaid')->assertSee($b->number)->assertDontSee($c->number);
+        $this->get('/admin/penjualan?from=2026-12-02&to=2026-12-03')->assertSee($b->number)->assertDontSee($a->number);
         foreach (['sold_at', 'number', 'customer', 'total', 'status', 'drop;table'] as $sort) {
-            $this->get("/penjualan?sort={$sort}&dir=desc")->assertOk();
+            $this->get("/admin/penjualan?sort={$sort}&dir=desc")->assertOk();
         }
 
         // Omzet 2 nota aktif (1.300.000), piutang 650.000, 1 lewat tempo.
-        $this->get('/penjualan')->assertSeeInOrder(['Jumlah nota', '2', 'Omzet', 'Rp1.300.000', 'Piutang', 'Rp650.000', 'Lewat tempo', '1 nota']);
+        $this->get('/admin/penjualan')->assertSeeInOrder(['Jumlah nota', '2', 'Omzet', 'Rp1.300.000', 'Piutang', 'Rp650.000', 'Lewat tempo', '1 nota']);
     }
 
     public function test_detail_nota_menampilkan_barang_laba_dan_pembayaran(): void
     {
         $sale = $this->sell(['paid_amount' => 200000, 'payment_method' => 'transfer']);
 
-        $this->get("/penjualan/{$sale->id}")->assertOk()
+        $this->get("/admin/penjualan/{$sale->id}")->assertOk()
             ->assertSee($sale->number)->assertSee('Telur Ayam Besar')->assertSee('10 kerat')->assertSee('Rp650.000')
             ->assertSee('Dibayar sebagian')->assertSee('Rp450.000')->assertSee('Rp50.000')   // laba kotor 650.000 - 600.000
             ->assertSee('Terima pembayaran')->assertSee('Transfer')->assertSee('Hotel SGR');
 
-        $this->get('/penjualan/9999')->assertNotFound();
+        $this->get('/admin/penjualan/9999')->assertNotFound();
     }
 
     public function test_batalkan_nota_mengembalikan_stok_dan_butuh_alasan(): void
     {
         $sale = $this->sell();
 
-        $this->post("/penjualan/{$sale->id}/batal", ['reason' => ''])->assertSessionHasErrors('reason');
-        $this->post("/penjualan/{$sale->id}/batal", ['reason' => 'salah input'])->assertRedirect("/penjualan/{$sale->id}");
+        $this->post("/admin/penjualan/{$sale->id}/batal", ['reason' => ''])->assertSessionHasErrors('reason');
+        $this->post("/admin/penjualan/{$sale->id}/batal", ['reason' => 'salah input'])->assertRedirect("/admin/penjualan/{$sale->id}");
 
         $this->assertSame(SaleStatus::Void, $sale->fresh()->status);
         $this->assertSame(3000, $this->batch->fresh()->qty_remaining);
         $this->assertSame(6000000, $this->batch->fresh()->cost_remaining);
-        $this->get("/penjualan/{$sale->id}")->assertSee('salah input')->assertDontSee('Terima pembayaran');
-        $this->post("/penjualan/{$sale->id}/batal", ['reason' => 'lagi'])->assertSessionHas('error');
+        $this->get("/admin/penjualan/{$sale->id}")->assertSee('salah input')->assertDontSee('Terima pembayaran');
+        $this->post("/admin/penjualan/{$sale->id}/batal", ['reason' => 'lagi'])->assertSessionHas('error');
     }
 
     public function test_nota_yang_sudah_dibayar_harus_dibatalkan_pembayarannya_dulu(): void
     {
         $sale = $this->sell(['paid_amount' => 100000, 'payment_method' => 'cash']);
 
-        $this->get("/penjualan/{$sale->id}")->assertSee('Batalkan dulu pembayarannya');
-        $this->post("/penjualan/{$sale->id}/batal", ['reason' => 'salah input'])->assertSessionHas('error');
+        $this->get("/admin/penjualan/{$sale->id}")->assertSee('Batalkan dulu pembayarannya');
+        $this->post("/admin/penjualan/{$sale->id}/batal", ['reason' => 'salah input'])->assertSessionHas('error');
         $this->assertSame(SaleStatus::Partial, $sale->fresh()->status);
 
-        $this->post('/pembayaran/'.Payment::first()->id.'/batal', [])->assertSessionHas('success');
+        $this->post('/admin/pembayaran/'.Payment::first()->id.'/batal', [])->assertSessionHas('success');
         $this->assertSame(SaleStatus::Unpaid, $sale->fresh()->status);
-        $this->post("/penjualan/{$sale->id}/batal", ['reason' => 'salah input'])->assertRedirect();
+        $this->post("/admin/penjualan/{$sale->id}/batal", ['reason' => 'salah input'])->assertRedirect();
         $this->assertSame(SaleStatus::Void, $sale->fresh()->status);
     }
 
@@ -252,13 +252,13 @@ class SaleTest extends TestCase
         $sale = $this->sell();
         $body = fn (int $amount) => ['customer_id' => $this->customer->id, 'sale_id' => $sale->id, 'amount' => $amount, 'paid_at' => now()->toDateString(), 'method' => 'cash', 'note' => 'cicil'];
 
-        $this->postJson('/pembayaran', $body(250000), $this->ajax)->assertOk()->assertJson(['redirect' => url("/penjualan/{$sale->id}")]);
+        $this->postJson('/admin/pembayaran', $body(250000), $this->ajax)->assertOk()->assertJson(['redirect' => url("/admin/penjualan/{$sale->id}")]);
         $this->assertSame(SaleStatus::Partial, $sale->fresh()->status);
 
-        $this->postJson('/pembayaran', $body(400000), $this->ajax)->assertOk();
+        $this->postJson('/admin/pembayaran', $body(400000), $this->ajax)->assertOk();
         $this->assertSame(SaleStatus::Paid, $sale->fresh()->status);
 
-        $this->postJson('/pembayaran', $body(1000), $this->ajax)->assertStatus(422)->assertJsonPath('message', 'Nota tidak ditemukan atau sudah lunas.');
+        $this->postJson('/admin/pembayaran', $body(1000), $this->ajax)->assertStatus(422)->assertJsonPath('message', 'Nota tidak ditemukan atau sudah lunas.');
         $this->assertSame(2, Payment::count());
     }
 
@@ -267,8 +267,8 @@ class SaleTest extends TestCase
         $old = $this->sell(['sold_at' => '2026-12-01']);
         $new = $this->sell(['sold_at' => '2026-12-03']);
 
-        $this->postJson('/pembayaran', ['customer_id' => $this->customer->id, 'amount' => 800000, 'paid_at' => now()->toDateString(), 'method' => 'transfer'], $this->ajax)
-            ->assertOk()->assertJson(['redirect' => url('/pembayaran')]);
+        $this->postJson('/admin/pembayaran', ['customer_id' => $this->customer->id, 'amount' => 800000, 'paid_at' => now()->toDateString(), 'method' => 'transfer'], $this->ajax)
+            ->assertOk()->assertJson(['redirect' => url('/admin/pembayaran')]);
 
         $this->assertSame(SaleStatus::Paid, $old->fresh()->status);
         $this->assertSame(150000, $new->fresh()->paid_amount);
@@ -279,11 +279,11 @@ class SaleTest extends TestCase
         $this->sell();
         $body = fn (array $o = []) => array_merge(['customer_id' => $this->customer->id, 'amount' => 100000, 'paid_at' => now()->toDateString(), 'method' => 'cash'], $o);
 
-        $this->postJson('/pembayaran', $body(['amount' => 9000000]), $this->ajax)->assertStatus(422)->assertJsonPath('message', 'Nominal pembayaran tidak sama dengan tagihan yang dibayar (mungkin lebih bayar).');
-        $this->postJson('/pembayaran', $body(['amount' => 0]), $this->ajax)->assertStatus(422)->assertJsonValidationErrors('amount');
-        $this->postJson('/pembayaran', $body(['method' => 'credit']), $this->ajax)->assertStatus(422)->assertJsonValidationErrors('method');
-        $this->postJson('/pembayaran', $body(['paid_at' => now()->addDay()->toDateString()]), $this->ajax)->assertStatus(422)->assertJsonValidationErrors('paid_at');
-        $this->postJson('/pembayaran', $body(['customer_id' => '']), $this->ajax)->assertStatus(422)->assertJsonValidationErrors('customer_id');
+        $this->postJson('/admin/pembayaran', $body(['amount' => 9000000]), $this->ajax)->assertStatus(422)->assertJsonPath('message', 'Nominal pembayaran tidak sama dengan tagihan yang dibayar (mungkin lebih bayar).');
+        $this->postJson('/admin/pembayaran', $body(['amount' => 0]), $this->ajax)->assertStatus(422)->assertJsonValidationErrors('amount');
+        $this->postJson('/admin/pembayaran', $body(['method' => 'credit']), $this->ajax)->assertStatus(422)->assertJsonValidationErrors('method');
+        $this->postJson('/admin/pembayaran', $body(['paid_at' => now()->addDay()->toDateString()]), $this->ajax)->assertStatus(422)->assertJsonValidationErrors('paid_at');
+        $this->postJson('/admin/pembayaran', $body(['customer_id' => '']), $this->ajax)->assertStatus(422)->assertJsonValidationErrors('customer_id');
         $this->assertSame(0, Payment::count());
     }
 
@@ -292,10 +292,10 @@ class SaleTest extends TestCase
         $this->sell();
         $body = ['customer_id' => $this->customer->id, 'amount' => 1000, 'paid_at' => now()->toDateString(), 'method' => 'cash'];
 
-        $this->postJson('/pembayaran', $body + ['return_to' => '/master/customers/'.$this->customer->id], $this->ajax)
-            ->assertJson(['redirect' => url('/master/customers/'.$this->customer->id)]);
-        $this->postJson('/pembayaran', $body + ['return_to' => '//evil.example'], $this->ajax)->assertJson(['redirect' => url('/pembayaran')]);
-        $this->postJson('/pembayaran', $body + ['return_to' => 'https://evil.example'], $this->ajax)->assertJson(['redirect' => url('/pembayaran')]);
+        $this->postJson('/admin/pembayaran', $body + ['return_to' => '/admin/master/customers/'.$this->customer->id], $this->ajax)
+            ->assertJson(['redirect' => url('/admin/master/customers/'.$this->customer->id)]);
+        $this->postJson('/admin/pembayaran', $body + ['return_to' => '//evil.example'], $this->ajax)->assertJson(['redirect' => url('/admin/pembayaran')]);
+        $this->postJson('/admin/pembayaran', $body + ['return_to' => 'https://evil.example'], $this->ajax)->assertJson(['redirect' => url('/admin/pembayaran')]);
     }
 
     public function test_tagihan_terbuka_pelanggan_untuk_form_pembayaran(): void
@@ -303,13 +303,13 @@ class SaleTest extends TestCase
         $a = $this->sell(['sold_at' => '2026-12-01']);
         $this->sell(['paid_amount' => 650000, 'payment_method' => 'cash']);   // lunas, tidak ikut
 
-        $this->getJson("/pembayaran/tagihan/{$this->customer->id}")->assertOk()
+        $this->getJson("/admin/pembayaran/tagihan/{$this->customer->id}")->assertOk()
             ->assertJsonPath('total', 650000)->assertJsonCount(1, 'sales')->assertJsonPath('sales.0.number', $a->number)->assertJsonPath('sales.0.overdue', false);
 
-        $this->get('/pembayaran/baru?customer_id='.$this->customer->id, ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()
+        $this->get('/admin/pembayaran/baru?customer_id='.$this->customer->id, ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()
             ->assertSee('data-pay-form', false)->assertSee($a->number)->assertSee('Rp650.000');
-        $this->get('/pembayaran/baru?sale_id='.$a->id, ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->assertSee('name="sale_id"', false)->assertSee('Untuk nota '.$a->number);
-        $this->get('/pembayaran/baru')->assertRedirect('/pembayaran');
+        $this->get('/admin/pembayaran/baru?sale_id='.$a->id, ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->assertSee('name="sale_id"', false)->assertSee('Untuk nota '.$a->number);
+        $this->get('/admin/pembayaran/baru')->assertRedirect('/admin/pembayaran');
     }
 
     public function test_daftar_pembayaran_filter_ringkasan_dan_batal(): void
@@ -318,18 +318,18 @@ class SaleTest extends TestCase
         $b = $this->sell(['customer_id' => Customer::firstWhere('name', 'Krisna 1')->id, 'paid_amount' => 300000, 'payment_method' => 'transfer']);
         app(PaymentService::class)->void(Payment::first(), 'salah');
 
-        $this->get('/pembayaran')->assertOk()->assertSee($a->number)->assertSee($b->number)->assertSee('Dibatalkan');
-        $this->get('/pembayaran?q=Krisna')->assertSee($b->number)->assertDontSee($a->number);
-        $this->get('/pembayaran?q='.$a->number)->assertSee($a->number)->assertDontSee($b->number);
-        $this->get('/pembayaran?status=voided')->assertSee($a->number)->assertDontSee($b->number);
-        $this->get('/pembayaran?status=active&method=transfer')->assertSee($b->number)->assertDontSee($a->number);
-        $this->get('/pembayaran?method=cash&status=active')->assertDontSee($b->number);
+        $this->get('/admin/pembayaran')->assertOk()->assertSee($a->number)->assertSee($b->number)->assertSee('Dibatalkan');
+        $this->get('/admin/pembayaran?q=Krisna')->assertSee($b->number)->assertDontSee($a->number);
+        $this->get('/admin/pembayaran?q='.$a->number)->assertSee($a->number)->assertDontSee($b->number);
+        $this->get('/admin/pembayaran?status=voided')->assertSee($a->number)->assertDontSee($b->number);
+        $this->get('/admin/pembayaran?status=active&method=transfer')->assertSee($b->number)->assertDontSee($a->number);
+        $this->get('/admin/pembayaran?method=cash&status=active')->assertDontSee($b->number);
         foreach (['paid_at', 'customer', 'amount', 'method', 'zzz'] as $sort) {
-            $this->get("/pembayaran?sort={$sort}")->assertOk();
+            $this->get("/admin/pembayaran?sort={$sort}")->assertOk();
         }
 
         // Uang diterima hanya yang aktif: 300.000 transfer.
-        $this->get('/pembayaran')->assertSeeInOrder(['Uang diterima', 'Rp300.000', 'Tunai', 'Rp0', 'Transfer', 'Rp300.000']);
+        $this->get('/admin/pembayaran')->assertSeeInOrder(['Uang diterima', 'Rp300.000', 'Tunai', 'Rp0', 'Transfer', 'Rp300.000']);
     }
 
     public function test_izin_penjualan_dan_pembayaran_dijaga(): void
@@ -338,20 +338,20 @@ class SaleTest extends TestCase
         $pay = Payment::first();
 
         $this->actingAs(User::factory()->withPermissions(['sales.view', 'payments.view'])->create());
-        $this->get('/penjualan')->assertOk()->assertDontSee('Buat penjualan');
-        $this->get("/penjualan/{$sale->id}")->assertOk()->assertDontSee('Terima pembayaran')->assertDontSee('Batalkan nota');
-        $this->get('/pembayaran')->assertOk()->assertDontSee('Terima pembayaran');
-        $this->get('/penjualan/baru')->assertForbidden();
-        $this->post('/penjualan', $this->payload())->assertForbidden();
-        $this->post("/penjualan/{$sale->id}/batal", ['reason' => 'abc'])->assertForbidden();
-        $this->get('/pembayaran/baru', ['X-Requested-With' => 'XMLHttpRequest'])->assertForbidden();
-        $this->post('/pembayaran', ['customer_id' => 1, 'amount' => 1])->assertForbidden();
-        $this->post("/pembayaran/{$pay->id}/batal")->assertForbidden();
-        $this->getJson("/pembayaran/tagihan/{$this->customer->id}")->assertForbidden();
+        $this->get('/admin/penjualan')->assertOk()->assertDontSee('Buat penjualan');
+        $this->get("/admin/penjualan/{$sale->id}")->assertOk()->assertDontSee('Terima pembayaran')->assertDontSee('Batalkan nota');
+        $this->get('/admin/pembayaran')->assertOk()->assertDontSee('Terima pembayaran');
+        $this->get('/admin/penjualan/baru')->assertForbidden();
+        $this->post('/admin/penjualan', $this->payload())->assertForbidden();
+        $this->post("/admin/penjualan/{$sale->id}/batal", ['reason' => 'abc'])->assertForbidden();
+        $this->get('/admin/pembayaran/baru', ['X-Requested-With' => 'XMLHttpRequest'])->assertForbidden();
+        $this->post('/admin/pembayaran', ['customer_id' => 1, 'amount' => 1])->assertForbidden();
+        $this->post("/admin/pembayaran/{$pay->id}/batal")->assertForbidden();
+        $this->getJson("/admin/pembayaran/tagihan/{$this->customer->id}")->assertForbidden();
 
         $this->actingAs(User::factory()->withPermissions(['products.view'])->create());
-        $this->get('/penjualan')->assertForbidden();
-        $this->get('/pembayaran')->assertForbidden();
+        $this->get('/admin/penjualan')->assertForbidden();
+        $this->get('/admin/pembayaran')->assertForbidden();
     }
 
     public function test_detail_pelanggan_menampilkan_profil_tagihan_dan_riwayat(): void
@@ -363,25 +363,25 @@ class SaleTest extends TestCase
         app(SaleService::class)->void($c, 'salah');
         $this->sell(['customer_id' => Customer::firstWhere('name', 'Krisna 1')->id]);
 
-        $this->get("/master/customers/{$this->customer->id}")->assertOk()
+        $this->get("/admin/master/customers/{$this->customer->id}")->assertOk()
             ->assertSee('Hotel SGR')->assertSee('Bu Ayu')->assertSee('https://wa.me/6281211112222', false)->assertSee('14 hari')
             ->assertSee('data-map-view', false)->assertSee($a->number)->assertSee($b->number)->assertSee($c->number)->assertSee('Dibatalkan')
             ->assertSeeInOrder(['Jumlah nota', '2', 'Total belanja', 'Rp1.300.000', 'Piutang', 'Rp650.000', 'Batas Rp1.000.000 (65% terpakai)'])
             ->assertSee('Lewat tempo')->assertSee('1 nota perlu ditagih')->assertSee('Pembayaran terakhir')
             ->assertSee('data-modal-url="'.route('sales.create', ['customer_id' => $this->customer->id]).'"', false);
 
-        $this->get('/master/customers/9999')->assertNotFound();
+        $this->get('/admin/master/customers/9999')->assertNotFound();
     }
 
     public function test_detail_pelanggan_kosong_dan_tautan_dari_daftar(): void
     {
-        $this->get("/master/customers/{$this->customer->id}")->assertOk()
+        $this->get("/admin/master/customers/{$this->customer->id}")->assertOk()
             ->assertSee('Belum ada penjualan ke pelanggan ini')->assertSee('Belum ada pembayaran dari pelanggan ini')->assertSee('Tanpa batas piutang')->assertDontSee('data-map-view', false);
 
-        $this->get('/master/customers')->assertOk()->assertSee("/master/customers/{$this->customer->id}\"", false);
+        $this->get('/admin/master/customers')->assertOk()->assertSee("/admin/master/customers/{$this->customer->id}\"", false);
 
         $this->actingAs(User::factory()->withPermissions(['sales.view'])->create())
-            ->get("/master/customers/{$this->customer->id}")->assertForbidden();
+            ->get("/admin/master/customers/{$this->customer->id}")->assertForbidden();
     }
 
     public function test_invoice_siap_cetak_tanpa_modal_dan_laba(): void
@@ -390,41 +390,41 @@ class SaleTest extends TestCase
         $this->customer->update(['whatsapp' => '0812-1111-2222', 'address' => 'Jl. Hotel 1']);
         $sale = $this->sell(['paid_amount' => 150000, 'payment_method' => 'transfer']);
 
-        $this->get("/penjualan/{$sale->id}/invoice")->assertOk()
+        $this->get("/admin/penjualan/{$sale->id}/invoice")->assertOk()
             ->assertSee('INVOICE')->assertSee($sale->number)->assertSee('Hotel SGR')->assertSee('Jl. Hotel 1')->assertSee('Jl. Pantai Lovina')
             ->assertSee('Telur Ayam Besar')->assertSee('10 kerat')->assertSee('Rp65.000')->assertSee('Rp650.000')
             ->assertSee('Rp150.000')->assertSee('Rp500.000')->assertSee('DIBAYAR SEBAGIAN')->assertSee('BRI 1234 a.n. Telur Sari')
             ->assertSee('Cetak / simpan PDF')->assertSee('https://wa.me/6281211112222?text=', false)
             ->assertDontSee('Laba')->assertDontSee('modal');
 
-        $this->get("/penjualan/{$sale->id}")->assertSee("/penjualan/{$sale->id}/invoice", false);
-        $this->get('/penjualan')->assertSee("/penjualan/{$sale->id}/invoice", false);
-        $this->get('/penjualan/9999/invoice')->assertNotFound();
+        $this->get("/admin/penjualan/{$sale->id}")->assertSee("/admin/penjualan/{$sale->id}/invoice", false);
+        $this->get('/admin/penjualan')->assertSee("/admin/penjualan/{$sale->id}/invoice", false);
+        $this->get('/admin/penjualan/9999/invoice')->assertNotFound();
     }
 
     public function test_invoice_lunas_dan_dibatalkan(): void
     {
         $paid = $this->sell(['paid_amount' => 650000, 'payment_method' => 'cash']);
-        $this->get("/penjualan/{$paid->id}/invoice")->assertSee('LUNAS')->assertDontSee('Jatuh tempo')->assertDontSee('Pembayaran transfer');
+        $this->get("/admin/penjualan/{$paid->id}/invoice")->assertSee('LUNAS')->assertDontSee('Jatuh tempo')->assertDontSee('Pembayaran transfer');
 
         $void = $this->sell();
         app(SaleService::class)->void($void, 'salah');
-        $this->get("/penjualan/{$void->id}/invoice")->assertSee('DIBATALKAN');
+        $this->get("/admin/penjualan/{$void->id}/invoice")->assertSee('DIBATALKAN');
 
         $this->actingAs(User::factory()->withPermissions(['products.view'])->create())
-            ->get("/penjualan/{$paid->id}/invoice")->assertForbidden();
+            ->get("/admin/penjualan/{$paid->id}/invoice")->assertForbidden();
     }
 
     public function test_menu_penjualan_dan_pembayaran_aktif(): void
     {
-        $this->get('/')->assertOk()->assertSee(route('sales.index'), false)->assertSee(route('payments.index'), false);
+        $this->get('/admin')->assertOk()->assertSee(route('sales.index'), false)->assertSee(route('payments.index'), false);
     }
 
     public function test_pelanggan_dengan_nota_tidak_bisa_dihapus(): void
     {
         $this->sell();
 
-        $this->delete("/master/customers/{$this->customer->id}")->assertSessionHas('error');
+        $this->delete("/admin/master/customers/{$this->customer->id}")->assertSessionHas('error');
         $this->assertModelExists($this->customer);
     }
 }

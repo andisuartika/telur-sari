@@ -26,25 +26,25 @@ class UnitTest extends TestCase
 
     public function test_daftar_satuan_tampil_dengan_jumlah_pemakai(): void
     {
-        $this->get('/master/units')->assertOk()->assertSee('kerat')->assertSee('3 produk');
+        $this->get('/admin/master/units')->assertOk()->assertSee('kerat')->assertSee('3 produk');
     }
 
     public function test_tambah_satuan_dan_nama_tidak_boleh_kembar(): void
     {
-        $this->post('/master/units', ['name' => 'sak', 'is_active' => '1'])->assertRedirect('/master/units');
+        $this->post('/admin/master/units', ['name' => 'sak', 'is_active' => '1'])->assertRedirect('/admin/master/units');
         $this->assertDatabaseHas('units', ['name' => 'sak']);
 
-        $this->post('/master/units', ['name' => 'sak'])->assertSessionHasErrors('name');
+        $this->post('/admin/master/units', ['name' => 'sak'])->assertSessionHasErrors('name');
     }
 
     public function test_form_produk_hanya_menerima_satuan_dari_master(): void
     {
-        $this->post('/master/products', ['name' => 'Gula', 'unit' => 'butir', 'pack_unit' => 'sak', 'units_per_pack' => 50])
+        $this->post('/admin/master/products', ['name' => 'Gula', 'unit' => 'butir', 'pack_unit' => 'sak', 'units_per_pack' => 50])
             ->assertSessionHasErrors('pack_unit');
 
         Unit::create(['name' => 'kg']);
         Unit::create(['name' => 'sak']);
-        $this->post('/master/products', ['name' => 'Gula', 'unit' => 'kg', 'pack_unit' => 'sak', 'units_per_pack' => 50])
+        $this->post('/admin/master/products', ['name' => 'Gula', 'unit' => 'kg', 'pack_unit' => 'sak', 'units_per_pack' => 50])
             ->assertSessionHasNoErrors();
         $this->assertDatabaseHas('products', ['name' => 'Gula', 'pack_unit' => 'sak']);
     }
@@ -52,7 +52,7 @@ class UnitTest extends TestCase
     public function test_ganti_nama_satuan_ikut_memperbarui_produk(): void
     {
         $unit = Unit::where('name', 'kerat')->first();
-        $this->put("/master/units/{$unit->id}", ['name' => 'krat', 'is_active' => '1'])->assertRedirect('/master/units');
+        $this->put("/admin/master/units/{$unit->id}", ['name' => 'krat', 'is_active' => '1'])->assertRedirect('/admin/master/units');
 
         $this->assertSame('krat', Product::first()->pack_unit);
         $this->assertSame(0, Product::where('pack_unit', 'kerat')->count());
@@ -61,16 +61,16 @@ class UnitTest extends TestCase
     public function test_satuan_yang_dipakai_tidak_bisa_dihapus_tetapi_yang_bebas_bisa(): void
     {
         $used = Unit::where('name', 'butir')->first();
-        $this->delete("/master/units/{$used->id}")->assertSessionHas('error');
+        $this->delete("/admin/master/units/{$used->id}")->assertSessionHas('error');
         $this->assertDatabaseHas('units', ['name' => 'butir']);
 
         $free = Unit::create(['name' => 'ikat']);
-        $this->delete("/master/units/{$free->id}")->assertRedirect('/master/units');
+        $this->delete("/admin/master/units/{$free->id}")->assertRedirect('/admin/master/units');
         $this->assertDatabaseMissing('units', ['name' => 'ikat']);
     }
 
     public function test_form_produk_menampilkan_pilihan_satuan(): void
     {
-        $this->get('/master/products/create')->assertOk()->assertSee('<select', false)->assertSee('kerat');
+        $this->get('/admin/master/products/create')->assertOk()->assertSee('<select', false)->assertSee('kerat');
     }
 }

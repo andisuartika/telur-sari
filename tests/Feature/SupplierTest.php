@@ -40,7 +40,7 @@ class SupplierTest extends TestCase
 
     public function test_supplier_tersimpan_lengkap_dengan_produk_yang_dipasok(): void
     {
-        $this->post('/master/suppliers', $this->payload())->assertRedirect('/master/suppliers');
+        $this->post('/admin/master/suppliers', $this->payload())->assertRedirect('/admin/master/suppliers');
 
         $s = Supplier::firstWhere('name', 'Kandang Sukasada');
         $this->assertSame('Pak Wayan', $s->contact_name);
@@ -52,21 +52,21 @@ class SupplierTest extends TestCase
 
     public function test_koordinat_harus_lengkap_dan_valid(): void
     {
-        $this->post('/master/suppliers', $this->payload(['longitude' => '']))->assertSessionHasErrors('longitude');
-        $this->post('/master/suppliers', $this->payload(['latitude' => '95']))->assertSessionHasErrors('latitude');
-        $this->post('/master/suppliers', $this->payload(['longitude' => '200']))->assertSessionHasErrors('longitude');
-        $this->post('/master/suppliers', $this->payload(['latitude' => 'abc']))->assertSessionHasErrors('latitude');
+        $this->post('/admin/master/suppliers', $this->payload(['longitude' => '']))->assertSessionHasErrors('longitude');
+        $this->post('/admin/master/suppliers', $this->payload(['latitude' => '95']))->assertSessionHasErrors('latitude');
+        $this->post('/admin/master/suppliers', $this->payload(['longitude' => '200']))->assertSessionHasErrors('longitude');
+        $this->post('/admin/master/suppliers', $this->payload(['latitude' => 'abc']))->assertSessionHasErrors('latitude');
 
         // Tanpa lokasi sama sekali boleh.
-        $this->post('/master/suppliers', $this->payload(['latitude' => '', 'longitude' => '']))->assertSessionHasNoErrors();
+        $this->post('/admin/master/suppliers', $this->payload(['latitude' => '', 'longitude' => '']))->assertSessionHasNoErrors();
         $this->assertNull(Supplier::firstWhere('name', 'Kandang Sukasada')->latitude);
     }
 
     public function test_validasi_kontak_tempo_dan_rekening(): void
     {
-        $this->post('/master/suppliers', $this->payload(['whatsapp' => 'abc']))->assertSessionHasErrors('whatsapp');
-        $this->post('/master/suppliers', $this->payload(['payment_term_days' => -1]))->assertSessionHasErrors('payment_term_days');
-        $this->post('/master/suppliers', $this->payload(['bank_account_no' => 'xx']))->assertSessionHasErrors('bank_account_no');
+        $this->post('/admin/master/suppliers', $this->payload(['whatsapp' => 'abc']))->assertSessionHasErrors('whatsapp');
+        $this->post('/admin/master/suppliers', $this->payload(['payment_term_days' => -1]))->assertSessionHasErrors('payment_term_days');
+        $this->post('/admin/master/suppliers', $this->payload(['bank_account_no' => 'xx']))->assertSessionHasErrors('bank_account_no');
     }
 
     public function test_tautan_whatsapp_dan_peta_dibentuk_dari_data(): void
@@ -82,9 +82,9 @@ class SupplierTest extends TestCase
 
     public function test_daftar_menampilkan_kontak_lokasi_dan_tempo(): void
     {
-        $this->post('/master/suppliers', $this->payload());
+        $this->post('/admin/master/suppliers', $this->payload());
 
-        $this->get('/master/suppliers')->assertOk()
+        $this->get('/admin/master/suppliers')->assertOk()
             ->assertSee('Pak Wayan')
             ->assertSee('https://wa.me/6281234567890', false)
             ->assertSee('Lihat peta')
@@ -93,19 +93,19 @@ class SupplierTest extends TestCase
 
     public function test_pencarian_juga_menjangkau_kontak_dan_alamat(): void
     {
-        $this->post('/master/suppliers', $this->payload());
+        $this->post('/admin/master/suppliers', $this->payload());
 
-        $this->get('/master/suppliers?q=Wayan')->assertOk()->assertSee('Kandang Sukasada')->assertDontSee('Kandang Bengkale');
-        $this->get('/master/suppliers?q=Raya+Sukasada')->assertOk()->assertSee('Kandang Sukasada');
+        $this->get('/admin/master/suppliers?q=Wayan')->assertOk()->assertSee('Kandang Sukasada')->assertDontSee('Kandang Bengkale');
+        $this->get('/admin/master/suppliers?q=Raya+Sukasada')->assertOk()->assertSee('Kandang Sukasada');
     }
 
     public function test_form_menyertakan_pemilih_peta(): void
     {
-        $this->get('/master/suppliers/create', ['X-Requested-With' => 'XMLHttpRequest'])
+        $this->get('/admin/master/suppliers/create', ['X-Requested-With' => 'XMLHttpRequest'])
             ->assertOk()->assertSee('data-map-picker', false)->assertSee('Rekening pembayaran')
             ->assertSee('data-map-lat readonly', false)->assertSee('data-map-lng readonly', false);
 
-        $this->get('/master/suppliers')->assertOk()->assertSee('leaflet.js', false);
-        $this->get('/master/units')->assertOk()->assertDontSee('leaflet.js', false);
+        $this->get('/admin/master/suppliers')->assertOk()->assertSee('leaflet.js', false);
+        $this->get('/admin/master/units')->assertOk()->assertDontSee('leaflet.js', false);
     }
 }

@@ -39,7 +39,7 @@ class CustomerTest extends TestCase
 
     public function test_pelanggan_tersimpan_lengkap(): void
     {
-        $this->post('/master/customers', $this->payload())->assertRedirect('/master/customers');
+        $this->post('/admin/master/customers', $this->payload())->assertRedirect('/admin/master/customers');
 
         $c = Customer::firstWhere('name', 'Hotel Bintang Lovina');
         $this->assertSame('Hotel / Restoran', $c->customer_type);
@@ -62,50 +62,50 @@ class CustomerTest extends TestCase
 
     public function test_validasi_jenis_batas_piutang_dan_koordinat(): void
     {
-        $this->post('/master/customers', $this->payload(['customer_type' => str_repeat('x', 31)]))->assertSessionHasErrors('customer_type');
-        $this->post('/master/customers', $this->payload(['credit_limit' => -5]))->assertSessionHasErrors('credit_limit');
-        $this->post('/master/customers', $this->payload(['credit_limit' => 'banyak']))->assertSessionHasErrors('credit_limit');
-        $this->post('/master/customers', $this->payload(['latitude' => '']))->assertSessionHasErrors('latitude');
-        $this->post('/master/customers', $this->payload(['whatsapp' => 'abc']))->assertSessionHasErrors('whatsapp');
+        $this->post('/admin/master/customers', $this->payload(['customer_type' => str_repeat('x', 31)]))->assertSessionHasErrors('customer_type');
+        $this->post('/admin/master/customers', $this->payload(['credit_limit' => -5]))->assertSessionHasErrors('credit_limit');
+        $this->post('/admin/master/customers', $this->payload(['credit_limit' => 'banyak']))->assertSessionHasErrors('credit_limit');
+        $this->post('/admin/master/customers', $this->payload(['latitude' => '']))->assertSessionHasErrors('latitude');
+        $this->post('/admin/master/customers', $this->payload(['whatsapp' => 'abc']))->assertSessionHasErrors('whatsapp');
 
         // Jenis, batas, tempo, dan lokasi boleh kosong.
-        $this->post('/master/customers', $this->payload(['customer_type' => '', 'credit_limit' => '', 'payment_term_days' => '', 'latitude' => '', 'longitude' => '']))
+        $this->post('/admin/master/customers', $this->payload(['customer_type' => '', 'credit_limit' => '', 'payment_term_days' => '', 'latitude' => '', 'longitude' => '']))
             ->assertSessionHasNoErrors();
     }
 
     public function test_daftar_menampilkan_jenis_kontak_dan_lokasi_serta_bisa_dicari(): void
     {
-        $this->post('/master/customers', $this->payload());
+        $this->post('/admin/master/customers', $this->payload());
 
-        $this->get('/master/customers')->assertOk()
+        $this->get('/admin/master/customers')->assertOk()
             ->assertSee('Hotel / Restoran')->assertSee('Bu Ayu')
             ->assertSee('https://wa.me/6281311112222', false)->assertSee('Lihat peta');
 
-        $this->get('/master/customers?q=Purchasing')->assertOk()->assertSee('Hotel Bintang Lovina')->assertDontSee('Hotel SGR');
-        $this->get('/master/customers?sort=customer_type&dir=desc')->assertOk();
+        $this->get('/admin/master/customers?q=Purchasing')->assertOk()->assertSee('Hotel Bintang Lovina')->assertDontSee('Hotel SGR');
+        $this->get('/admin/master/customers?sort=customer_type&dir=desc')->assertOk();
     }
 
     public function test_form_pelanggan_memakai_peta_readonly_dan_pilihan_jenis(): void
     {
-        $this->get('/master/customers/create', ['X-Requested-With' => 'XMLHttpRequest'])
+        $this->get('/admin/master/customers/create', ['X-Requested-With' => 'XMLHttpRequest'])
             ->assertOk()->assertSee('data-map-lat readonly', false)->assertSee('Toko / Warung')->assertSee('Batas piutang');
-        $this->get('/master/customers')->assertOk()->assertSee('leaflet.js', false);
+        $this->get('/admin/master/customers')->assertOk()->assertSee('leaflet.js', false);
     }
 
     public function test_ubah_pelanggan_mempertahankan_pilihan_jenis(): void
     {
-        $this->post('/master/customers', $this->payload());
+        $this->post('/admin/master/customers', $this->payload());
         $c = Customer::firstWhere('name', 'Hotel Bintang Lovina');
 
-        $this->get("/master/customers/{$c->id}/edit", ['X-Requested-With' => 'XMLHttpRequest'])
+        $this->get("/admin/master/customers/{$c->id}/edit", ['X-Requested-With' => 'XMLHttpRequest'])
             ->assertOk()->assertSee('<option value="Hotel / Restoran" selected>', false);
     }
 
     public function test_jenis_baru_yang_diketik_ikut_menjadi_pilihan_berikutnya(): void
     {
-        $this->post('/master/customers', $this->payload(['customer_type' => 'Katering']))->assertSessionHasNoErrors();
+        $this->post('/admin/master/customers', $this->payload(['customer_type' => 'Katering']))->assertSessionHasNoErrors();
 
-        $this->get('/master/customers/create', ['X-Requested-With' => 'XMLHttpRequest'])
+        $this->get('/admin/master/customers/create', ['X-Requested-With' => 'XMLHttpRequest'])
             ->assertOk()->assertSee('<option value="Katering"', false)->assertSee('data-create="local"', false);
     }
 }

@@ -12,7 +12,7 @@ class AuthTest extends TestCase
 
     public function test_tamu_diarahkan_ke_login(): void
     {
-        $this->get('/')->assertRedirect('/login');
+        $this->get('/admin')->assertRedirect('/login');
     }
 
     public function test_halaman_login_tampil(): void
@@ -25,9 +25,9 @@ class AuthTest extends TestCase
         $user = User::factory()->owner()->create(['password' => 'rahasia123']);
 
         $this->post('/login', ['email' => $user->email, 'password' => 'rahasia123'])
-            ->assertRedirect('/');
+            ->assertRedirect('/admin');
 
-        $this->get('/')->assertOk()->assertSee('Dashboard');
+        $this->get('/admin')->assertOk()->assertSee('Dashboard');
     }
 
     public function test_login_gagal_dengan_sandi_salah(): void

@@ -50,7 +50,7 @@ class ReceivableTest extends TestCase
     private function sell(Customer $customer, int $packs, int $dueInDays, int $paid = 0): Sale
     {
         $sold = now()->addDays(min($dueInDays, 0) - 5)->toDateString();
-        $this->postJson('/penjualan', [
+        $this->postJson('/admin/penjualan', [
             'customer_id' => $customer->id,
             'sold_at' => $sold,
             'due_at' => now()->addDays($dueInDays)->toDateString(),
@@ -77,7 +77,7 @@ class ReceivableTest extends TestCase
         $this->assertSame(10, $rows['Hotel SGR']['days_late']);
         $this->assertSame(300000, $rows['Krisna 1']['buckets']['older']);
 
-        $this->get('/tagihan')->assertOk()
+        $this->get('/admin/tagihan')->assertOk()
             ->assertSee('Rp900.000')            // total piutang
             ->assertSee('Rp800.000')            // lewat jatuh tempo
             ->assertSee('2 pelanggan menunggak')
@@ -94,12 +94,12 @@ class ReceivableTest extends TestCase
         $this->sell($this->sgr, 1, 5);
         $this->sell($this->krisna, 4, -40);
 
-        $this->get('/tagihan?status=overdue')->assertSee('Krisna 1')->assertDontSee('>Hotel SGR<', false);
-        $this->get('/tagihan?status=current')->assertSee('Hotel SGR')->assertDontSee('Telat 40 hari');
-        $this->get('/tagihan?status=soon')->assertSee('Hotel SGR')->assertDontSee('Telat 40 hari');
-        $this->get('/tagihan?q=krisna')->assertSee('Telat 40 hari')->assertDontSee('Belum jatuh tempo</span>', false);
-        $this->get('/tagihan?sort=name&dir=asc')->assertSeeInOrder(['Hotel SGR', 'Krisna 1']);
-        $this->get('/tagihan?sort=total&dir=asc')->assertSeeInOrder(['Hotel SGR', 'Krisna 1']);
+        $this->get('/admin/tagihan?status=overdue')->assertSee('Krisna 1')->assertDontSee('>Hotel SGR<', false);
+        $this->get('/admin/tagihan?status=current')->assertSee('Hotel SGR')->assertDontSee('Telat 40 hari');
+        $this->get('/admin/tagihan?status=soon')->assertSee('Hotel SGR')->assertDontSee('Telat 40 hari');
+        $this->get('/admin/tagihan?q=krisna')->assertSee('Telat 40 hari')->assertDontSee('Belum jatuh tempo</span>', false);
+        $this->get('/admin/tagihan?sort=name&dir=asc')->assertSeeInOrder(['Hotel SGR', 'Krisna 1']);
+        $this->get('/admin/tagihan?sort=total&dir=asc')->assertSeeInOrder(['Hotel SGR', 'Krisna 1']);
     }
 
     public function test_pesan_pengingat_whatsapp(): void
@@ -118,24 +118,24 @@ class ReceivableTest extends TestCase
         $this->assertStringContainsString('Total tagihan: Rp350.000', $msg);
         $this->assertStringContainsString('Pembayaran transfer ke: BRI 1234 a.n. Telur Sari', $msg);
 
-        $this->get('/tagihan')->assertSee('https://wa.me/6281211112222?text='.rawurlencode('Halo Hotel SGR,'), false);
+        $this->get('/admin/tagihan')->assertSee('https://wa.me/6281211112222?text='.rawurlencode('Halo Hotel SGR,'), false);
     }
 
     public function test_kirim_pengingat_dicatat(): void
     {
         $this->sell($this->sgr, 2, -3);
 
-        $this->postJson("/tagihan/{$this->sgr->id}/ingatkan", [], $this->ajax)->assertOk()
+        $this->postJson("/admin/tagihan/{$this->sgr->id}/ingatkan", [], $this->ajax)->assertOk()
             ->assertJsonPath('url', fn ($url) => str_starts_with($url, 'https://wa.me/6281211112222?text='));
 
         $rem = PaymentReminder::sole();
         $this->assertSame([$this->sgr->id, $this->owner->id, 200000, 1], [$rem->customer_id, $rem->user_id, $rem->amount, $rem->sale_count]);
 
-        $this->get('/tagihan')->assertSee('Bu Sari')->assertDontSee('Belum pernah');
-        $this->get("/master/customers/{$this->sgr->id}")->assertSee('Ingatkan tagihan')->assertSee("/tagihan/{$this->sgr->id}/ingatkan", false);
+        $this->get('/admin/tagihan')->assertSee('Bu Sari')->assertDontSee('Belum pernah');
+        $this->get("/admin/master/customers/{$this->sgr->id}")->assertSee('Ingatkan tagihan')->assertSee("/admin/tagihan/{$this->sgr->id}/ingatkan", false);
 
         // Tanpa JavaScript: dialihkan langsung ke WhatsApp.
-        $this->post("/tagihan/{$this->sgr->id}/ingatkan")->assertRedirectContains('https://wa.me/6281211112222');
+        $this->post("/admin/tagihan/{$this->sgr->id}/ingatkan")->assertRedirectContains('https://wa.me/6281211112222');
         $this->assertSame(2, PaymentReminder::count());
     }
 
@@ -143,13 +143,13 @@ class ReceivableTest extends TestCase
     {
         $this->sell($this->krisna, 1, -2);
 
-        $this->postJson("/tagihan/{$this->krisna->id}/ingatkan", [], $this->ajax)
+        $this->postJson("/admin/tagihan/{$this->krisna->id}/ingatkan", [], $this->ajax)
             ->assertStatus(422)->assertJsonPath('message', 'Nomor WhatsApp Krisna 1 belum diisi.');
-        $this->postJson("/tagihan/{$this->sgr->id}/ingatkan", [], $this->ajax)
+        $this->postJson("/admin/tagihan/{$this->sgr->id}/ingatkan", [], $this->ajax)
             ->assertStatus(422)->assertJsonPath('message', 'Pelanggan ini tidak punya tagihan.');
         $this->assertSame(0, PaymentReminder::count());
 
-        $this->get("/master/customers/{$this->sgr->id}")->assertDontSee('Ingatkan tagihan');
+        $this->get("/admin/master/customers/{$this->sgr->id}")->assertDontSee('Ingatkan tagihan');
     }
 
     public function test_izin_lihat_dan_kirim_pengingat(): void
@@ -157,20 +157,20 @@ class ReceivableTest extends TestCase
         $this->sell($this->sgr, 1, -2);
 
         $this->actingAs(User::factory()->withPermissions(['payments.view'])->create());
-        $this->get('/tagihan')->assertOk()->assertSee('Hotel SGR')->assertDontSee('data-remind=', false);
-        $this->postJson("/tagihan/{$this->sgr->id}/ingatkan", [], $this->ajax)->assertForbidden();
-        $this->get('/pembayaran')->assertSee(route('receivables.index'), false);   // menu Tagihan
+        $this->get('/admin/tagihan')->assertOk()->assertSee('Hotel SGR')->assertDontSee('data-remind=', false);
+        $this->postJson("/admin/tagihan/{$this->sgr->id}/ingatkan", [], $this->ajax)->assertForbidden();
+        $this->get('/admin/pembayaran')->assertSee(route('receivables.index'), false);   // menu Tagihan
 
         $this->actingAs(User::factory()->withPermissions(['payments.view', 'payments.remind'], 'Penagih')->create());
-        $this->get('/tagihan')->assertSee('data-remind=', false);
-        $this->postJson("/tagihan/{$this->sgr->id}/ingatkan", [], $this->ajax)->assertOk();
+        $this->get('/admin/tagihan')->assertSee('data-remind=', false);
+        $this->postJson("/admin/tagihan/{$this->sgr->id}/ingatkan", [], $this->ajax)->assertOk();
 
         $this->actingAs(User::factory()->withPermissions(['products.view'], 'Gudang')->create());
-        $this->get('/tagihan')->assertForbidden();
+        $this->get('/admin/tagihan')->assertForbidden();
     }
 
     public function test_kosong_bila_semua_lunas(): void
     {
-        $this->get('/tagihan')->assertOk()->assertSee('Semua tagihan sudah lunas.')->assertDontSee('Umur piutang');
+        $this->get('/admin/tagihan')->assertOk()->assertSee('Semua tagihan sudah lunas.')->assertDontSee('Umur piutang');
     }
 }
